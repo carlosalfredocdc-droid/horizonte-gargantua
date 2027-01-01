@@ -20,22 +20,22 @@ export const UNIVERSE_COLORS = {
   nebulaCyanWhisper: '#275c88',
 
   // Gargantua (Interstellar 70mm film) palette
-  blackHoleCore: '#fffbf4',
-  blackHoleGold: '#f7d1a3',
-  blackHoleAmber: '#df9452',
-  blackHoleBronze: '#7d3f22',
-  blackHoleVioletEdge: '#3e2466',
+  blackHoleCore: '#fffdf7',
+  blackHoleGold: '#f6d2a4',
+  blackHoleAmber: '#d9843e',
+  blackHoleBronze: '#6e3216',
+  blackHoleVioletEdge: '#26110b',
 };
 
 export const BLACK_HOLE_CONFIG = {
-  // Monumental full-disk framing: spans almost the entire sky width while keeping both glowing arches uncropped!
+  // Monumental horizon-grazing framing: massive wing sweeps across 90% of the sky
   position: [24, -9, -74],
   // Classic Interstellar edge-on ~3.5° tilt viewed slightly from above + graceful diagonal sweep
   rotation: [0.135, 0.03, 0.16],
-  // Large physical scale calibrated to the deeper camera distance so it fills the sky completely
+  // Large physical scale calibrated to the deeper camera distance so it dominates the sky
   scale: 10.5,
-  diskInnerRs: 2.52,
-  diskOuterRs: 11.5,
+  diskInnerRs: 2.72,
+  diskOuterRs: 12.0,
   diskHeightRs: 0.34,
   spinSpeed: 0.40,
 };
@@ -58,12 +58,12 @@ export const CAMERA_CONFIG = {
 };
 
 export const POSTPROCESSING_CONFIG = {
-  bloomThreshold: 1.08,
-  bloomSmoothing: 0.22,
-  bloomIntensity: 0.36,
-  bloomRadius: 0.60,
-  vignetteOffset: 0.28,
-  vignetteDarkness: 0.46,
+  bloomThreshold: 1.04,
+  bloomSmoothing: 0.24,
+  bloomIntensity: 0.42,
+  bloomRadius: 0.68,
+  vignetteOffset: 0.30,
+  vignetteDarkness: 0.40,
 };
 
 export const QUALITY_PROFILES = {

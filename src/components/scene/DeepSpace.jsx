@@ -69,13 +69,13 @@ const dustVertexShader = /* glsl */ `
     pos.x = mod(pos.x + uTime * aSpeed + 18.0, 36.0) - 18.0;
     pos.y += sin(uTime * (0.45 + aSpeed * 0.4) + aPhase * 6.2831) * 0.45;
 
-    float shimmer = 0.52 + 0.48 * sin(uTime * 1.8 + aPhase * 22.0);
+    float shimmer = 0.50 + 0.50 * sin(uTime * 1.6 + aPhase * 22.0);
     float edgeFade = smoothstep(18.0, 11.0, abs(pos.x));
-    vAlpha = shimmer * edgeFade * 0.38;
+    vAlpha = shimmer * edgeFade * 0.20;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = clamp(aSize * uPixelRatio * (105.0 / max(-mvPosition.z, 1.0)), 1.0, 6.5);
+    gl_PointSize = clamp(aSize * uPixelRatio * (95.0 / max(-mvPosition.z, 1.0)), 1.0, 5.5);
   }
 `;
 
@@ -89,8 +89,8 @@ const dustFragmentShader = /* glsl */ `
     float d = length(uv);
     if (d > 0.5) discard;
 
-    float glow = exp(-d * d * 16.0);
-    gl_FragColor = vec4(vec3(1.0, 0.84, 0.64), clamp(glow * vAlpha, 0.0, 0.72));
+    float glow = exp(-d * d * 12.0);
+    gl_FragColor = vec4(vec3(1.0, 0.80, 0.56), clamp(glow * vAlpha, 0.0, 0.42));
   }
 `;
 

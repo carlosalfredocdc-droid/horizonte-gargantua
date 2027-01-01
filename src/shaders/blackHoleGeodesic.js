@@ -113,11 +113,13 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
 
   // Calibrated 70mm IMAX Blackbody Color Curve mapped to observed temperature T in [0, 1.4]
   vec3 blackbodyColor(float T) {
-    vec3 deepEmber = uColorBronze * 0.46 + uColorViolet * 0.22;
-    vec3 col = mix(deepEmber, uColorBronze, smoothstep(0.02, 0.22, T));
-    col = mix(col, uColorAmber, smoothstep(0.18, 0.48, T));
-    col = mix(col, uColorGold, smoothstep(0.42, 0.76, T));
-    col = mix(col, uColorCore, smoothstep(0.68, 1.08, T));
+    vec3 deepEmber = uColorBronze * 0.28 + vec3(0.05, 0.015, 0.006);
+    vec3 richCopper = mix(uColorBronze * 0.72, uColorAmber * 0.55, 0.35);
+    vec3 col = mix(deepEmber, richCopper, smoothstep(0.01, 0.18, T));
+    col = mix(col, uColorBronze, smoothstep(0.14, 0.30, T));
+    col = mix(col, uColorAmber, smoothstep(0.24, 0.52, T));
+    col = mix(col, uColorGold, smoothstep(0.46, 0.78, T));
+    col = mix(col, uColorCore, smoothstep(0.70, 1.06, T));
     return col;
   }
 
@@ -179,53 +181,60 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
       ? (1.0 - smoothstep(0.035, 0.19, rayBend))
       : 0.0;
 
-    // Crisp luminous ISCO inner rim + long fibrous outer taper
-    float innerEdge = smoothstep(uDiskInner, uDiskInner + 0.28, r);
-    float outerEdge = pow(smoothstep(1.0, 0.015, rNorm), 1.54);
-    float radialEnv = innerEdge * outerEdge;
+    // Crisp luminous ISCO inner rim + long silky, organically feathered outer taper
+    float innerEdge = smoothstep(uDiskInner, uDiskInner + 0.34, r);
+    float outerEdgeBase = pow(smoothstep(1.0, 0.02, rNorm), 1.65);
 
     vec2 unitXZ = hitP.xz / max(r, 0.0001);
 
     // Differential Keplerian orbital shear (plasma orbits toward +Z camera on LEFT side x < 0)
-    float omegaFast = uSpinSpeed / pow(rNorm + 0.14, 1.26);
-    float omegaSlow = uSpinSpeed * 0.56 / pow(rNorm + 0.28, 1.03);
+    float omegaFast = uSpinSpeed / pow(rNorm + 0.14, 1.28);
+    float omegaSlow = uSpinSpeed * 0.54 / pow(rNorm + 0.28, 1.04);
 
-    float twistA = -(uTime * omegaFast + 5.2 * pow(1.0 - rNorm, 1.45));
-    float twistB = -(uTime * omegaSlow + 2.9 * pow(1.0 - rNorm, 1.15));
+    float twistA = -(uTime * omegaFast + 6.4 * pow(1.0 - rNorm, 1.48));
+    float twistB = -(uTime * omegaSlow + 3.5 * pow(1.0 - rNorm, 1.18));
 
     vec2 rotA = rotate2D(unitXZ, twistA);
     vec2 rotB = rotate2D(unitXZ, twistB);
 
-    // 1. Core 6-noise sheared plasma turbulence (matches Stage 4's high FPS budget!)
-    float macroStreams = fbm3(vec3(rotA * 2.2, rNorm * 11.5));
-    vec2 warpedRot = rotB * 4.2 + vec2(macroStreams * 0.52, -macroStreams * 0.30);
-    float midStreams = fbm3(vec3(warpedRot, rNorm * 20.5));
+    // 1. Multi-scale sheared plasma streams (macro swirl + mid wispy ribbons)
+    float macroStreams = fbm3(vec3(rotA * 2.5, rNorm * 14.5));
+    vec2 warpedRot = rotB * 5.2 + vec2(macroStreams * 0.62, -macroStreams * 0.36);
+    float midStreams = fbm3(vec3(warpedRot, rNorm * 28.0));
+
+    // Subtle silky concentric micro-ribs to break up wide uniform bands on the bent arches
+    float archSilk = 0.5 + 0.5 * sin(rNorm * 62.0 + macroStreams * 7.5 + midStreams * 5.0);
+    archSilk = mix(0.86, 1.12, archSilk * (1.0 - rNorm * 0.5));
+
+    // Organic feathered outer edge so the right rim dissolves into glowing wisps, never a blunt wall
+    float outerFeather = mix(0.55, 1.18, smoothstep(0.18, 0.85, macroStreams * 0.65 + midStreams * 0.35));
+    float radialEnv = innerEdge * pow(clamp(outerEdgeBase * outerFeather, 0.0, 1.0), 1.08);
 
     // 2. Foreground-only ridged MHD shock filaments + 3D upper-slab vertical parallax (skipped on compressed arches!)
     float fineShocks = 0.0;
     float upperParallax = midStreams;
     if (fineDetailWeight > 0.02 && highDetail) {
-      float ridgeRaw = 1.0 - abs(noise3D(vec3(warpedRot * 1.85, rNorm * 32.0)) * 2.0 - 1.0);
+      float ridgeRaw = 1.0 - abs(noise3D(vec3(warpedRot * 2.25, rNorm * 42.0)) * 2.0 - 1.0);
       fineShocks = ridgeRaw * ridgeRaw * fineDetailWeight;
 
-      float slabH = uDiskHeight * (0.24 + 0.85 * rNorm);
+      float slabH = uDiskHeight * (0.22 + 0.82 * rNorm);
       float raySlope = clamp(1.0 / max(abs(rdNorm.y), 0.20), 1.0, 3.8);
       vec3 upperP = hitP - rdNorm * (slabH * raySlope * 0.52);
       float upperRNorm = clamp((length(upperP.xz) - uDiskInner) / (uDiskOuter - uDiskInner), 0.0, 1.0);
-      vec2 upperRot = rotate2D(normalize(upperP.xz + 1e-5), -(uTime * omegaSlow + 2.9 * pow(1.0 - upperRNorm, 1.15)));
-      upperParallax = noise3D(vec3(upperRot * 3.5, upperRNorm * 14.5 + 2.3));
+      vec2 upperRot = rotate2D(normalize(upperP.xz + 1e-5), -(uTime * omegaSlow + 3.5 * pow(1.0 - upperRNorm, 1.18)));
+      upperParallax = noise3D(vec3(upperRot * 4.2, upperRNorm * 18.5 + 2.3));
     }
 
-    float streamMix = macroStreams * 0.46 + midStreams * 0.38 + upperParallax * 0.16;
-    streamMix = mix(streamMix, streamMix * 0.82 + fineShocks * 0.24, fineDetailWeight);
-    float plasmaLanes = smoothstep(0.15, 0.86, streamMix);
-    float hotFilaments = pow(clamp(midStreams * 0.66 + fineShocks * 0.44, 0.0, 1.0), 2.0) * (1.0 - rNorm * 0.45);
+    float streamMix = macroStreams * 0.42 + midStreams * 0.42 + upperParallax * 0.16;
+    streamMix = mix(streamMix, streamMix * 0.78 + fineShocks * 0.28, fineDetailWeight);
+    float plasmaLanes = smoothstep(0.16, 0.84, streamMix) * archSilk;
+    float hotFilaments = pow(clamp(midStreams * 0.62 + fineShocks * 0.50, 0.0, 1.0), 2.2) * (1.0 - rNorm * 0.42);
 
-    // 3. Physically coupled dark self-occluding dust veins sitting in the cooler magnetic troughs
-    float troughField = 1.0 - (midStreams * 0.62 + macroStreams * 0.38);
-    float darkVeins = smoothstep(0.54, 0.82, troughField)
-      * smoothstep(0.14, 0.44, rNorm)
-      * (0.42 + 0.58 * fineDetailWeight);
+    // 3. Physically coupled dark self-occluding dust veins sitting in cooler magnetic troughs
+    float troughField = 1.0 - (midStreams * 0.64 + macroStreams * 0.36);
+    float darkVeins = smoothstep(0.49, 0.80, troughField)
+      * smoothstep(0.10, 0.40, rNorm)
+      * (0.50 + 0.50 * fineDetailWeight);
 
     // 4. Exact Relativistic Doppler & Gravitational Redshift g-factor
     vec3 velTangent = normalize(vec3(unitXZ.y, 0.0, -unitXZ.x));
@@ -234,27 +243,28 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
     float beta = clamp(1.0 / sqrt(max(2.0 * r - 1.0, 1.18)), 0.0, 0.68);
     float gamma = inversesqrt(1.0 - beta * beta);
     float gravLapse = sqrt(clamp(1.0 - 1.0 / max(r, 1.05), 0.14, 1.0));
-    float gFactor = clamp(gravLapse / (gamma * (1.0 - beta * cosTheta * 0.54)), 0.62, 1.46);
+    float gFactor = clamp(gravLapse / (gamma * (1.0 - beta * cosTheta * 0.56)), 0.60, 1.48);
 
     // 5. Novikov–Thorne radial temperature + blazing creamy-ivory inner arch core
-    float innerBlaze = exp(-rNorm * 6.4);
-    float baseTemp = pow(1.0 - rNorm, 0.76) * (0.72 + 0.38 * plasmaLanes) + innerBlaze * 0.52;
-    baseTemp += hotFilaments * 0.28 - darkVeins * 0.24;
-    float observedTemp = clamp(baseTemp * pow(gFactor, 0.82), 0.04, 1.35);
+    float innerBlaze = exp(-rNorm * 6.8);
+    float baseTemp = pow(1.0 - rNorm, 0.80) * (0.68 + 0.42 * plasmaLanes) + innerBlaze * 0.56;
+    baseTemp += hotFilaments * 0.34 - darkVeins * 0.30;
+    float observedTemp = clamp(baseTemp * pow(gFactor, 0.84), 0.02, 1.38);
 
     vec3 col = blackbodyColor(observedTemp);
-    col = mix(col, uColorViolet, smoothstep(0.80, 1.0, rNorm) * 0.36);
+    // Warm ember-smoke attenuation at the outer wings (no purple cast)
+    col = mix(col, uColorViolet, smoothstep(0.76, 1.0, rNorm) * 0.52);
 
     // 6. Beer–Lambert volumetric slant optical depth & dust self-occlusion
     float slant = clamp(1.0 / (abs(rdNorm.y) + 0.28), 0.90, 2.05);
-    float orderAtten = (crossingIdx == 0) ? 1.0 : (crossingIdx == 1 ? 0.93 : 0.66);
+    float orderAtten = (crossingIdx == 0) ? 1.0 : (crossingIdx == 1 ? 0.92 : 0.64);
 
-    float opticalTau = radialEnv * (0.36 + 1.25 * plasmaLanes + darkVeins * 0.62 + innerBlaze * 0.95) * slant;
-    float opacity = clamp((1.0 - exp(-opticalTau * 1.18)) * orderAtten, 0.0, 0.992);
+    float opticalTau = radialEnv * (0.30 + 1.32 * plasmaLanes + darkVeins * 0.68 + innerBlaze * 1.02) * slant;
+    float opacity = clamp((1.0 - exp(-opticalTau * 1.16)) * orderAtten, 0.0, 0.992);
 
-    float dustOcclusion = 1.0 - darkVeins * 0.56;
-    float bolometricBoost = pow(gFactor, 1.95);
-    float radiance = (0.98 + innerBlaze * 1.78 + hotFilaments * 0.72) * bolometricBoost * dustOcclusion;
+    float dustOcclusion = 1.0 - darkVeins * 0.66;
+    float bolometricBoost = pow(gFactor, 2.0);
+    float radiance = (0.94 + innerBlaze * 1.85 + hotFilaments * 0.86) * bolometricBoost * dustOcclusion;
 
     return vec4(col * radiance * opacity, opacity);
   }
@@ -340,8 +350,8 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
         if (hitR >= uDiskInner && hitR <= uDiskOuter) {
           // Rays that already plunged through the empty ISCO hole (planeCrossings >= 1, minR < 2.35)
           // near bCrit belong to the analytical anti-aliased n>=1 Photon Ring, preventing finite-step ISCO spikes!
-          float subRingStability = (planeCrossings >= 1 && minR < 2.38)
-            ? smoothstep(bCrit + 0.06, bCrit + 0.36, b)
+          float subRingStability = (planeCrossings >= 1 && minR < (uDiskInner - 0.12))
+            ? smoothstep(bCrit + 0.06, bCrit + 0.38, b)
             : 1.0;
 
           if (subRingStability > 0.01) {
@@ -367,19 +377,19 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
     float leftSide = clamp(dot(radialScreen, approachAxis), -1.0, 1.0);
     float ringDoppler = clamp(1.0 + leftSide * 0.44, 0.50, 1.46);
 
-    float ringSigma = max(0.034, aaB * 1.18);
+    float ringSigma = max(0.024, aaB * 1.05);
     float photonDist = abs(b - bCrit);
-    float primaryPhotonRing = exp(-pow(photonDist / ringSigma, 2.0)) * (1.30 * clamp(0.042 / ringSigma, 0.68, 1.08));
+    float primaryPhotonRing = exp(-pow(photonDist / ringSigma, 2.0)) * (1.65 * clamp(0.036 / ringSigma, 0.72, 1.15));
 
-    float subRingSigma = max(0.085, aaB * 1.6);
-    float secondarySubRing = exp(-pow((b - (bCrit + 0.105)) / subRingSigma, 2.0))
-      * 0.28
+    float subRingSigma = max(0.072, aaB * 1.45);
+    float secondarySubRing = exp(-pow((b - (bCrit + 0.115)) / subRingSigma, 2.0))
+      * 0.34
       * smoothstep(bCrit - aaB, bCrit + aaB * 1.5, b)
-      * clamp(0.76 + leftSide * 0.52, 0.30, 1.34);
+      * clamp(0.76 + leftSide * 0.54, 0.32, 1.38);
 
     // Smoothly taper the photon ring right as it dives behind the front equatorial disk plane
     float frontEquatorialMask = smoothstep(0.03, 0.26, minFrontEqY);
-    vec3 photonCol = mix(uColorGold, uColorCore, clamp(0.80 + leftSide * 0.18, 0.58, 0.98))
+    vec3 photonCol = mix(uColorGold, uColorCore, clamp(0.84 + leftSide * 0.15, 0.62, 0.99))
       * (primaryPhotonRing + secondarySubRing)
       * ringDoppler
       * frontEquatorialMask;
@@ -411,20 +421,22 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
     }
 
     // Restrained 70mm IMAX Optical Glare & Pure Obsidian Event Horizon Interior
+    float outsideShadow = 1.0 - horizonMask;
     float coreProximity = exp(-max(0.0, b - bCrit * 0.85) * 0.25);
     float shadowVeil = mix(
-      0.030 * exp(-max(0.0, b - bCrit) * 0.50),
-      0.002 + 0.008 * exp(-pow((bCrit - b) / 0.82, 2.0)),
+      0.028 * exp(-max(0.0, b - bCrit) * 0.52),
+      0.0012 * exp(-pow((bCrit - b) / 0.45, 2.0)),
       horizonMask
     );
-    vec3 veilTint = mix(vec3(0.07, 0.12, 0.23), uColorGold, 0.22);
+    vec3 veilTint = mix(vec3(0.05, 0.08, 0.16), uColorGold, 0.24);
     accumColor += veilTint * shadowVeil * (0.40 + 0.60 * transmittance);
 
-    float equatorHaze = exp(-closestAnyY * 0.85) * coreProximity * 0.078;
-    accumColor += mix(uColorAmber, uColorGold, 0.58) * equatorHaze * (0.32 + 0.68 * transmittance);
+    // Keep warm equatorial glare strictly outside the pitch-black event horizon shadow
+    float equatorHaze = exp(-closestAnyY * 0.85) * coreProximity * 0.072 * (0.04 + 0.96 * outsideShadow);
+    accumColor += mix(uColorAmber, uColorGold, 0.56) * equatorHaze * (0.32 + 0.68 * transmittance);
 
     // Premultiplied Alpha Compositing
-    float outerFade = smoothstep(maxTraceR, maxTraceR * 0.82, b);
+    float outerFade = smoothstep(maxTraceR, maxTraceR * 0.78, b);
     accumColor *= outerFade;
 
     float diskAndLensAlpha = clamp((1.0 - transmittance * (1.0 - lensSkyAlpha)) * outerFade, 0.0, 0.99);
