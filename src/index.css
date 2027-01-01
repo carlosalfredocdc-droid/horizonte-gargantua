@@ -1,0 +1,189 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #02040d;
+  user-select: none;
+  touch-action: none;
+}
+
+.horizon-shell {
+  --px: 0;
+  --py: 0;
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #02040d;
+}
+
+.sky-canvas-wrapper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.horizon-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+
+/* Warm twilight atmospheric light wrap connecting Gargantua to the Earth horizon */
+.horizon-atmo-glow {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: 24%;
+  height: 26%;
+  background: radial-gradient(
+    ellipse 62% 58% at 54% 72%,
+    rgba(255, 206, 152, 0.24) 0%,
+    rgba(218, 134, 72, 0.12) 44%,
+    transparent 76%
+  );
+  filter: blur(18px);
+  transform: translate3d(calc(var(--px) * -6px), calc(var(--py) * -3px), 0);
+}
+
+.horizon-svg {
+  position: absolute;
+  left: -4%;
+  bottom: -2%;
+  width: 108%;
+  height: 104%;
+  display: block;
+}
+
+/* True depth-layered parallax synchronized with the 3D camera */
+.layer-far {
+  transform: translate3d(calc(var(--px) * -7px), calc(var(--py) * -2px), 0);
+}
+
+.layer-house {
+  transform: translate3d(calc(var(--px) * -14px), calc(var(--py) * -4px), 0);
+}
+
+.layer-pickup {
+  transform: translate3d(calc(var(--px) * -24px), calc(var(--py) * -6px), 0);
+}
+
+.layer-person {
+  transform: translate3d(calc(var(--px) * -34px), calc(var(--py) * -8px), 0);
+}
+
+.layer-grass {
+  transform: translate3d(calc(var(--px) * -48px), calc(var(--py) * -10px), 0);
+}
+
+/* Subtle organic ambient animations */
+.house-window-glow {
+  animation: lampFlicker 6.5s ease-in-out infinite;
+}
+
+.house-smoke {
+  animation: smokeDrift 9s ease-in-out infinite;
+  transform-origin: 102px 8px;
+}
+
+.windmill-blades {
+  animation: windmillSpin 26s linear infinite;
+}
+
+.pickup-taillight {
+  animation: tailPulse 4.8s ease-in-out infinite;
+}
+
+.person-breathe {
+  animation: gentleBreathe 5.4s ease-in-out infinite;
+  transform-origin: 0px 164px;
+}
+
+.grass-sway-a {
+  animation: grassSwayA 4.6s ease-in-out infinite;
+  transform-origin: 50% 905px;
+}
+
+.grass-sway-b {
+  animation: grassSwayB 5.8s ease-in-out infinite;
+  transform-origin: 50% 905px;
+}
+
+.cinema-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 86% 78% at 52% 46%,
+    transparent 52%,
+    rgba(2, 3, 9, 0.56) 100%
+  );
+}
+
+@keyframes lampFlicker {
+  0%, 100% { opacity: 0.92; }
+  45% { opacity: 0.78; }
+  52% { opacity: 0.96; }
+  78% { opacity: 0.84; }
+}
+
+@keyframes smokeDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(8px, -4px, 0) scaleX(1.08);
+    opacity: 0.45;
+  }
+}
+
+@keyframes windmillSpin {
+  from { transform: translate(16.5px, 24px) rotate(0deg); }
+  to { transform: translate(16.5px, 24px) rotate(360deg); }
+}
+
+@keyframes tailPulse {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 0.95; }
+}
+
+@keyframes gentleBreathe {
+  0%, 100% { transform: scaleY(1) translateY(0px); }
+  50% { transform: scaleY(1.008) translateY(-0.8px); }
+}
+
+@keyframes grassSwayA {
+  0%, 100% { transform: skewX(-1.4deg); }
+  50% { transform: skewX(2.4deg); }
+}
+
+@keyframes grassSwayB {
+  0%, 100% { transform: skewX(1.8deg); }
+  50% { transform: skewX(-2.2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .house-window-glow,
+  .house-smoke,
+  .windmill-blades,
+  .pickup-taillight,
+  .person-breathe,
+  .grass-sway-a,
+  .grass-sway-b {
+    animation: none;
+  }
+}
