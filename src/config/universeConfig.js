@@ -29,13 +29,13 @@ export const UNIVERSE_COLORS = {
 
 export const BLACK_HOLE_CONFIG = {
   // Monumental full-disk framing: spans almost the entire sky width while keeping both glowing arches uncropped!
-  position: [0.0, 9.2, -74],
+  position: [24, -9, -74],
   // Classic Interstellar edge-on ~3.5° tilt viewed slightly from above + graceful diagonal sweep
   rotation: [0.135, 0.03, 0.16],
   // Large physical scale calibrated to the deeper camera distance so it fills the sky completely
-  scale: 6.2,
+  scale: 10.5,
   diskInnerRs: 2.52,
-  diskOuterRs: 10.6,
+  diskOuterRs: 11.5,
   diskHeightRs: 0.34,
   spinSpeed: 0.40,
 };
@@ -51,7 +51,7 @@ export const CAMERA_CONFIG = {
   mobile: {
     fov: 62,
     basePosition: [0, 0.8, 36.5],
-    lookAt: [0, 4.4, -50],
+    lookAt: [10, 2, -50],
     parallaxX: 1.1,
     parallaxY: 0.6,
   },
