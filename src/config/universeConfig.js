@@ -28,30 +28,30 @@ export const UNIVERSE_COLORS = {
 };
 
 export const BLACK_HOLE_CONFIG = {
-  // Towering monumentally above the horizon — fills the vast majority of the sky behind the centered figure!
-  position: [2.6, 5.8, -46],
-  // Edge-on ~3.5° effective inclination viewed from slightly above the disk plane + gentle diagonal sweep
-  rotation: [0.145, 0.04, 0.22],
-  // Monumental Schwarzschild radius scale
-  scale: 6.7,
-  diskInnerRs: 2.55,
-  diskOuterRs: 12.8,
-  diskHeightRs: 0.36,
+  // Monumental full-disk framing: spans almost the entire sky width while keeping both glowing arches uncropped!
+  position: [0.0, 9.2, -74],
+  // Classic Interstellar edge-on ~3.5° tilt viewed slightly from above + graceful diagonal sweep
+  rotation: [0.135, 0.03, 0.16],
+  // Large physical scale calibrated to the deeper camera distance so it fills the sky completely
+  scale: 6.2,
+  diskInnerRs: 2.52,
+  diskOuterRs: 10.6,
+  diskHeightRs: 0.34,
   spinSpeed: 0.40,
 };
 
 export const CAMERA_CONFIG = {
   desktop: {
-    fov: 44,
-    basePosition: [0, 0.6, 22.5],
-    lookAt: [0, 2.2, -30],
+    fov: 46,
+    basePosition: [0, 0.4, 24.5],
+    lookAt: [0, 3.8, -50],
     parallaxX: 1.45,
     parallaxY: 0.72,
   },
   mobile: {
-    fov: 54,
-    basePosition: [0, 0.8, 28.0],
-    lookAt: [0, 2.6, -30],
+    fov: 62,
+    basePosition: [0, 0.8, 36.5],
+    lookAt: [0, 4.4, -50],
     parallaxX: 1.1,
     parallaxY: 0.6,
   },

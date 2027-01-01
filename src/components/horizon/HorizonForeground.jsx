@@ -318,85 +318,150 @@ export default function HorizonForeground({ isPortrait = false }) {
 
         {/* === LAYER 4: CENTERED PERSON LOOKING AT GARGANTUA (Foreground Center, Parallax 1.0x) === */}
         <g className="layer-person">
-          <g transform="translate(800, 672)">
-            {/* Long dramatic cast shadow stretching forward-left from the boots toward the viewer */}
+          <g transform="translate(800, 668)">
+            {/* Long soft grounded cast shadow stretching forward-left from the boots */}
             <polygon
-              points="-18,166 18,166 -95,290 -195,274"
+              points="-16,170 20,170 -92,292 -184,276"
               fill="url(#castShadowGrad)"
               filter="url(#shadowBlur)"
             />
-            {/* Grounded boot contact shadow */}
-            <ellipse cx="0" cy="167" rx="34" ry="5.5" fill="#010103" opacity="0.92" />
+            {/* Tight contact shadow directly beneath both boots */}
+            <ellipse cx="-10" cy="171" rx="14" ry="3.6" fill="#010103" opacity="0.94" />
+            <ellipse cx="13" cy="171" rx="15" ry="3.8" fill="#010103" opacity="0.94" />
 
-            {/* Standing silhouette from behind looking straight toward the horizon & Gargantua */}
+            {/* Anatomically proportioned rear-view silhouette looking out toward Gargantua (hands in jacket pockets) */}
             <g className="person-breathe">
-              {/* Head & natural hair silhouette */}
-              <ellipse cx="0" cy="14" rx="12.5" ry="15" fill="#050408" />
-              {/* Neck */}
-              <rect x="-5.5" y="26" width="11" height="10" fill="#050408" />
-
-              {/* Shoulders, calm stance & softly wind-stirred jacket */}
+              {/* Boots & grounded natural contrapposto stance */}
               <path
-                className="person-coat"
                 d="
-                  M -6 33
-                  C -18 35 -28 41 -31 53
-                  L -35 96
-                  C -36 102 -31 105 -26 104
-                  L -22 80
-                  L -24 114
-                  C -10 118 10 118 24 114
-                  L 22 80
-                  L 26 104
-                  C 31 105 36 102 35 96
-                  L 31 53
-                  C 28 41 18 35 6 33
-                  Z
+                  M -19 162 L -20 168 C -20 170 -18 171 -14 171 L -6 171 C -4 171 -3 169 -4 167 L -7 162 Z
+                  M 7 162 L 6 168 C 6 170 8 171 12 171 L 21 171 C 23 171 23 169 21 167 L 17 162 Z
                 "
-                fill="#050408"
+                fill="#030306"
               />
 
-              {/* Legs & boots planted steadily on the prairie */}
+              {/* Legs / trousers with natural thigh-to-calf taper and slight knee crease */}
               <path
                 d="
-                  M -21 112
-                  L -19 164
-                  L -26 167
-                  L -6 167
-                  L -5 122
-                  L 5 122
-                  L 6 167
-                  L 26 167
-                  L 19 164
-                  L 21 112
+                  M -19.5 104
+                  L -20.5 129
+                  C -20.8 140 -19.5 151 -18.5 163
+                  L -7.2 163
+                  C -5.8 151 -4.6 138 -3.2 124
+                  L -1.2 114
+                  C -0.4 111 0.6 111 1.4 114
+                  L 3.2 124
+                  C 4.6 138 6.2 151 7.6 163
+                  L 18.0 163
+                  C 19.2 151 20.5 140 20.2 129
+                  L 19.5 104
                   Z
                 "
                 fill="#040407"
               />
 
-              {/* Crisp warm Gargantua contraluz rim-light hugging the head & shoulders! */}
+              {/* Realistic jacket torso: natural sloped trapezius, slight elbow bend with hands tucked in pockets */}
               <path
-                d="M -11.5 9 C -9 -2 9 -2 11.5 9"
+                className="person-coat"
+                d="
+                  M -6.2 29.5
+                  C -10.5 31.5 -16.5 33.2 -21.5 35.8
+                  C -25.2 37.8 -27.2 41.2 -27.8 46.5
+                  C -28.6 54.0 -29.8 64.5 -30.5 72.5
+                  C -31.0 78.2 -28.8 84.5 -24.5 91.5
+                  L -21.2 96.2
+                  C -21.6 100.5 -21.8 103.5 -21.2 106.5
+                  C -10.0 109.2 9.5 109.2 21.0 106.4
+                  C 21.8 103.2 21.6 99.8 21.2 95.8
+                  L 24.8 91.0
+                  C 29.2 84.2 31.2 78.0 30.8 72.2
+                  C 30.0 64.2 28.8 53.8 27.9 46.2
+                  C 27.2 41.0 25.0 37.6 21.2 35.6
+                  C 16.2 33.0 10.5 31.5 6.2 29.5
+                  Z
+                "
+                fill="#050408"
+              />
+
+              {/* Subtle sleeve-to-torso negative-space crease hints for real jacket depth */}
+              <path
+                d="M -21.2 54 C -22.2 65 -21.4 76 -18.8 85 M 21.2 54 C 22.0 65 21.2 76 18.6 85"
                 fill="none"
-                stroke="#ffe3c2"
-                strokeOpacity="0.88"
-                strokeWidth="1.9"
+                stroke="#0f0c14"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+
+              {/* Subtle raised jacket collar */}
+              <path
+                d="M -7.6 27.2 C -3.8 25.4 3.8 25.4 7.6 27.2 L 7.2 31.8 C 2.5 33.2 -2.5 33.2 -7.2 31.8 Z"
+                fill="#06050a"
+              />
+
+              {/* Natural human neck */}
+              <path
+                d="M -4.8 19.5 L -5.2 28.5 L 5.2 28.5 L 4.8 19.5 Z"
+                fill="#050408"
+              />
+
+              {/* Realistic head, subtle ear silhouettes & textured short hair */}
+              <path
+                d="
+                  M -9.2 11.2
+                  C -10.5 11.4 -10.8 13.8 -9.5 15.2
+                  C -8.8 18.2 -6.2 21.6 -3.8 22.4
+                  L 3.8 22.4
+                  C 6.2 21.6 8.8 18.2 9.5 15.2
+                  C 10.8 13.8 10.5 11.4 9.2 11.2
+                  C 9.6 6.2 6.8 2.2 0.2 2.0
+                  C -6.6 1.9 -9.6 6.0 -9.2 11.2
+                  Z
+                "
+                fill="#050408"
+              />
+              {/* Soft wind-swept hair contour on top */}
+              <path
+                d="M -8.6 8.4 C -9.2 3.8 -5.4 0.8 0.4 0.8 C 5.8 0.8 9.2 3.6 8.8 8.0 C 6.2 6.4 -5.8 6.4 -8.6 8.4 Z"
+                fill="#06050a"
+              />
+
+              {/* Fine Gargantua contraluz golden rim-light wrapping hair, ears, collar, shoulders & outer sleeves */}
+              <path
+                d="M -8.2 6.8 C -6.4 1.6 5.8 1.2 8.2 6.6"
+                fill="none"
+                stroke="#ffe6c8"
+                strokeOpacity="0.90"
+                strokeWidth="1.6"
                 strokeLinecap="round"
               />
               <path
-                d="M -30 52 C -27 41 -17 35 -6 33 M 6 33 C 17 35 27 41 30 52"
+                d="M -10.1 12.2 C -10.4 13.4 -9.8 14.6 -9.0 15.2 M 10.1 12.2 C 10.4 13.4 9.8 14.6 9.0 15.2"
+                fill="none"
+                stroke="#f0bc84"
+                strokeOpacity="0.62"
+                strokeWidth="0.95"
+                strokeLinecap="round"
+              />
+              <path
+                d="M -27.2 44.5 C -26.5 39.2 -23.8 36.4 -19.5 34.4 C -14.2 32.0 -9.6 30.6 -6.8 28.0"
                 fill="none"
                 stroke="url(#rimLightGold)"
-                strokeWidth="2.1"
+                strokeWidth="1.75"
                 strokeLinecap="round"
               />
-              {/* Subtle warm rim grazing outer sleeves */}
               <path
-                d="M -31 53 L -34.5 92 M 31 53 L 34.5 92"
+                d="M 27.2 44.5 C 26.5 39.2 23.8 36.4 19.5 34.4 C 14.2 32.0 9.6 30.6 6.8 28.0"
+                fill="none"
+                stroke="url(#rimLightGold)"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+              <path
+                d="M -28.2 48.0 L -30.5 72.5 C -30.8 77.5 -28.6 83.2 -24.5 90.2 M 28.2 48.0 L 30.6 72.2 C 31.0 77.5 28.8 83.0 24.8 90.0"
                 fill="none"
                 stroke="#e8a464"
-                strokeOpacity="0.34"
-                strokeWidth="1.2"
+                strokeOpacity="0.32"
+                strokeWidth="1.05"
                 strokeLinecap="round"
               />
             </g>
