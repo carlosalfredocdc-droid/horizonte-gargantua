@@ -29,6 +29,10 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform vec4 uHouseLights;    // (porchLeft, porchRight, redDoorCenter, rightWinCenter)
   uniform float uWindmillX;     // center X
 
+  const mat2 OCTAVE_M = mat2(1.62, 1.24, -1.24, 1.62);
+  const float CAM_HEIGHT = 2.10;
+  const float MAX_WAVE_AMP = 0.24;
+
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -50,48 +54,164 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 
-  // Smooth directional wave octave (trochoidal-like sharpened crests, silky troughs)
-  float waveOctave(vec2 p, vec2 dir, float freq, float speed, float t, float sharp) {
-    float ph = dot(p, dir) * freq + t * speed;
-    float s = max(sin(ph) * 0.5 + 0.5, 0.0001);
-    return pow(s, sharp) * 2.0 - 1.0;
+  // Soft 2-octave flow noise used for drifting wind "cat's-paw" patches & depth variation
+  float windPatchNoise(vec2 p) {
+    float n = vnoise(p) * 0.65;
+    n += vnoise(p * 2.17 + vec2(7.3, 4.1)) * 0.35;
+    return n;
   }
 
-  // Multi-scale anisotropic lake/ocean heightfield with analytical distance band-limiting
-  float waterHeight(vec2 wp, float dist, float t) {
-    // Attenuate fine octaves with distance so the far horizon stays silky & alias-free
-    float nearMask = exp(-dist * 0.055);
-    float midMask  = exp(-dist * 0.022);
-    float microMask = exp(-dist * 0.115) * (0.45 + 0.55 * uDetailTier);
+  // Organic 2D intersecting wave cell: forms irregular 3D crests, ridges & troughs
+  // that naturally break apart laterally (never rigid parallel horizontal lines).
+  float seaOctave(vec2 uv, float choppy) {
+    uv += (vnoise(uv) * 2.0 - 1.0) * 0.78;
+    vec2 wv = 1.0 - abs(sin(uv));
+    vec2 swv = abs(cos(uv));
+    wv = mix(wv, swv, wv);
+    float cell = 1.0 - pow(max(wv.x * wv.y, 0.0001), 0.65);
+    return pow(max(cell, 0.0001), choppy);
+  }
 
-    // Anisotropic stretch: calm lake swells are wider across X and tighter along Z
-    vec2 p = vec2(wp.x * 0.62, wp.y * 1.95);
+  // Macro 3D wave geometry used during heightfield raymarching (4 cross-directional octaves)
+  float waterHeightGeo(vec2 p, float dist, float t) {
+    float freq = 0.24;
+    float amp = 0.135;
+    float choppy = 2.05;
+    vec2 uv = p;
 
-    // Gentle organic domain warp so waves never look like rigid parallel sine lines
-    float warp = vnoise(p * 0.28 + vec2(t * 0.08, -t * 0.11)) * 1.65;
-    vec2 pw = p + vec2(warp * 0.55, warp * 0.32);
-
+    // Smooth gentle distance attenuation so far horizon stays serene
+    float distCalm = 1.0 - 0.32 * smoothstep(32.0, 125.0, dist);
     float h = 0.0;
 
-    // 1. Long calm rolling twilight swells (gliding gently toward the shoreline)
-    h += waveOctave(pw, normalize(vec2(0.14, 0.99)), 1.35, 0.68, t, 1.35) * 0.44;
-    h += waveOctave(pw, normalize(vec2(-0.22, 0.97)), 2.25, 0.95, t, 1.45) * 0.27;
-    h += waveOctave(pw, normalize(vec2(0.35, 0.94)), 3.60, 1.22, t, 1.50) * 0.15 * midMask;
+    // Independent propagation velocity & phase per octave (real wave dispersion!)
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float spd = (0.42 + fi * 0.23) * t;
+      vec2 driftA = vec2(cos(fi * 1.9 + 0.4), sin(fi * 1.9 + 0.4)) * spd;
+      vec2 driftB = vec2(cos(fi * 2.4 + 2.3), sin(fi * 2.4 + 2.3)) * (spd * 0.82);
 
-    // 2. Medium wind-driven ripple trains
-    float nMid = vnoise(pw * vec2(1.45, 3.4) + vec2(-t * 0.24, t * 0.48));
-    h += (nMid - 0.5) * 0.34 * midMask;
-    h += waveOctave(pw, normalize(vec2(-0.42, 0.91)), 6.40, 1.65, t, 1.60) * 0.085 * nearMask;
-    h += waveOctave(pw, normalize(vec2(0.48, 0.88)), 9.80, 2.05, t, 1.55) * 0.052 * nearMask;
+      float d = seaOctave((uv + driftA) * freq, choppy);
+      d += seaOctave((uv - driftB) * freq * 1.12, choppy * 0.92);
+      h += (d - 0.92) * amp;
 
-    // 3. Fine capillary wind-sparkle wavelets (high tier + closer water)
-    if (microMask > 0.02) {
-      float nFine1 = vnoise(pw * vec2(3.6, 8.8) + vec2(t * 0.52, t * 1.08));
-      float nFine2 = vnoise(pw * vec2(7.5, 16.5) + vec2(-t * 0.80, t * 1.52));
-      h += ((nFine1 - 0.5) * 0.12 + (nFine2 - 0.5) * 0.055) * microMask;
+      uv = OCTAVE_M * uv;
+      freq *= 1.88;
+      amp *= 0.38;
+      choppy = mix(choppy, 1.15, 0.24);
     }
 
-    return h;
+    return h * distCalm;
+  }
+
+  // Full-spectrum high-detail surface height for 3D normals (macro swells + medium chop + capillary micro-ripples)
+  float waterHeightDetail(vec2 p, float dist, float t, float windGust) {
+    float freq = 0.24;
+    float amp = 0.135;
+    float choppy = 2.05;
+    vec2 uv = p;
+
+    float distCalm = 1.0 - 0.32 * smoothstep(32.0, 125.0, dist);
+    float h = 0.0;
+
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      // Distance band-limiting prevents far-horizon shimmer/aliasing while keeping foreground ultra-rich
+      float octaveMask = 1.0;
+      if (i >= 4) {
+        octaveMask = exp(-dist * (0.018 + (fi - 3.0) * 0.022));
+        octaveMask *= mix(0.42, 1.25, windGust);
+        if (i == 6) {
+          octaveMask *= uDetailTier;
+        }
+      }
+
+      if (octaveMask > 0.012) {
+        float spd = (0.42 + fi * 0.25) * t;
+        vec2 driftA = vec2(cos(fi * 1.9 + 0.4), sin(fi * 1.9 + 0.4)) * spd;
+        vec2 driftB = vec2(cos(fi * 2.4 + 2.3), sin(fi * 2.4 + 2.3)) * (spd * 0.82);
+
+        float d = seaOctave((uv + driftA) * freq, choppy);
+        d += seaOctave((uv - driftB) * freq * 1.12, choppy * 0.92);
+        h += (d - 0.92) * amp * octaveMask;
+      }
+
+      uv = OCTAVE_M * uv;
+      freq *= 1.88;
+      amp *= 0.38;
+      choppy = mix(choppy, 1.15, 0.24);
+    }
+
+    // Fine wind-driven capillary micro-dimples on closer water for crisp liquid sparkle
+    float microFade = exp(-dist * 0.052) * (0.45 + 0.55 * uDetailTier) * mix(0.35, 1.15, windGust);
+    if (microFade > 0.015) {
+      float cap1 = vnoise(p * 3.8 + vec2(t * 0.62, t * 0.88)) - 0.5;
+      float cap2 = vnoise(p * 8.4 + vec2(-t * 0.95, t * 0.74)) - 0.5;
+      h += (cap1 * 0.0085 + cap2 * 0.0038) * microFade;
+    }
+
+    return h * distCalm;
+  }
+
+  // True 3D slab-bounded raymarching against the dynamic heightfield (crests physically rise & occlude troughs!)
+  float traceWaterSurface(vec3 ro, vec3 rd, float t) {
+    float negRdY = max(-rd.y, 0.0005);
+    float tFlat = CAM_HEIGHT / negRdY;
+
+    // Far near-horizon rays have sub-pixel vertical displacement -> resolve smoothly without stepping artifacts
+    if (tFlat > 115.0) {
+      return min(tFlat, 165.0);
+    }
+
+    float tTop = max(0.5, (CAM_HEIGHT - MAX_WAVE_AMP) / negRdY);
+    float tBot = min(145.0, (CAM_HEIGHT + MAX_WAVE_AMP) / negRdY);
+
+    float tPrev = tTop;
+    vec3 pPrev = ro + rd * tPrev;
+    float dPrev = pPrev.y - waterHeightGeo(pPrev.xz, tPrev, t);
+    if (dPrev <= 0.0) {
+      return tPrev;
+    }
+
+    const int STEPS = 11;
+    float dt = (tBot - tTop) / float(STEPS);
+    float tCurr = tTop;
+
+    for (int i = 1; i <= STEPS; i++) {
+      tCurr = tTop + dt * float(i);
+      vec3 p = ro + rd * tCurr;
+      float dCurr = p.y - waterHeightGeo(p.xz, tCurr, t);
+
+      if (dCurr <= 0.0) {
+        // 5-step binary refinement -> centimeter-accurate 3D crest/trough intersection
+        float a = tPrev;
+        float b = tCurr;
+        for (int j = 0; j < 5; j++) {
+          float m = 0.5 * (a + b);
+          vec3 pm = ro + rd * m;
+          float dm = pm.y - waterHeightGeo(pm.xz, m, t);
+          if (dm > 0.0) {
+            a = m;
+          } else {
+            b = m;
+          }
+        }
+        return 0.5 * (a + b);
+      }
+
+      tPrev = tCurr;
+      dPrev = dCurr;
+    }
+
+    return tFlat;
+  }
+
+  // Distance-adaptive 3D surface normal from the full multi-directional wave spectrum
+  vec3 getWaterNormal(vec2 p, float dist, float t, float windGust, out float hCenter) {
+    float eps = 0.014 + dist * 0.0022;
+    hCenter = waterHeightDetail(p, dist, t, windGust);
+    float hx = waterHeightDetail(p + vec2(eps, 0.0), dist, t, windGust);
+    float hz = waterHeightDetail(p + vec2(0.0, eps), dist, t, windGust);
+    return normalize(vec3(hCenter - hx, eps, hCenter - hz));
   }
 
   // Soft ACES filmic roll-off matching the 70mm IMAX look of Gargantua
@@ -104,219 +224,243 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
   }
 
-  // Models Gargantua's blazing golden-amber sky radiance along the horizon for physical reflection
-  vec3 sampleGargantuaSky(vec2 screenRefl, vec3 reflDir) {
-    float rx = screenRefl.x;
-    float elev = clamp(reflDir.y, 0.0, 1.0);
+  // 2D directional Gargantua sky model queried by true 3D reflected ray R.
+  // Models the incandescent left relativistic wing, lower golden arch, dark obsidian event horizon
+  // shadow disk, warm bronze outer halo, and deep twilight sky so reflections fragment organically!
+  vec3 sampleGargantuaSky3D(vec3 R, float aspect) {
+    float rz = max(R.z, 0.12);
+    float az = R.x / rz;              // Horizontal reflected tangent (~ -0.9..+0.9)
+    float el = max(R.y / rz, 0.0);    // Vertical reflected elevation above horizon
 
-    // Primary relativistic beaming column (left-center under Gargantua's incandescent wing)
-    float beamCenter = mix(0.30, 0.35, uIsPortrait) - uParallax.x * 0.015;
-    float dBeam = rx - beamCenter;
-    float beamCore = exp(-dBeam * dBeam * 14.0);
-    float beamWide = exp(-dBeam * dBeam * 3.6);
+    // Convert reflected azimuth into approximate screen X [0..1]
+    float rx = 0.5 + (az / max(aspect, 0.5)) * 0.68;
 
-    // Broad golden lower-arch wash spanning center-left through center
-    float archCenter = mix(0.42, 0.44, uIsPortrait) - uParallax.x * 0.012;
-    float dArch = rx - archCenter;
-    float archWash = exp(-dArch * dArch * 4.2);
+    // Gargantua's blazing left-center relativistic beaming column & lower golden photon arch
+    float beamCenter = mix(0.29, 0.34, uIsPortrait) - uParallax.x * 0.015;
+    float dBeam = (rx - beamCenter) / 0.18;
+    float beamCore = exp(-dBeam * dBeam);
 
-    // Subtle darker shadow pocket under Gargantua's obsidian core (right-of-center)
-    float shadowCenter = mix(0.62, 0.64, uIsPortrait);
-    float dShadow = rx - shadowCenter;
-    float coreShadow = exp(-dShadow * dShadow * 28.0);
+    float dBeamWide = (rx - (beamCenter + 0.06)) / 0.34;
+    float beamWide = exp(-dBeamWide * dBeamWide);
 
-    // Warm bronze-amber right-side lensed arch glow
-    float dRight = (rx - 0.72) / 0.15;
+    // Lower golden accretion arch sweeping across center-left to center-right
+    float archCenter = mix(0.45, 0.46, uIsPortrait) - uParallax.x * 0.012;
+    float dArch = (rx - archCenter) / 0.28;
+    float archWash = exp(-dArch * dArch);
+
+    // Gargantua's dark circular event-horizon shadow floating above the lower golden rim!
+    // Reflected rays tilting slightly upward hit this dark pocket -> creating authentic dark liquid bands!
+    vec2 bhCenter = vec2(mix(0.61, 0.63, uIsPortrait), 0.26);
+    vec2 dBH = (vec2(rx, el) - bhCenter) / vec2(0.18, 0.19);
+    float bhDist = length(dBH);
+    float bhShadow = 1.0 - smoothstep(0.55, 1.05, bhDist);
+    // Crisp glowing golden photon-ring rim hugging the bottom edge of the reflected shadow
+    float dRim = (bhDist - 1.02) / 0.16;
+    float bhRim = exp(-dRim * dRim) * smoothstep(0.32, 0.04, el);
+
+    // Warm copper-bronze right-side lensed arch glow
+    float dRight = (rx - 0.74) / 0.16;
     float rightArch = exp(-dRight * dRight);
 
-    // Horizon vertical concentration: brightest right along the horizon kiss
-    float horizonBoost = exp(-elev * 4.4);
-    float midSkyBoost  = exp(-elev * 1.9);
+    // Vertical radiance profile (intense near the horizon kiss, fading smoothly up into twilight sky)
+    float horizonTight = exp(-el * 6.2);
+    float horizonBroad = exp(-el * 2.4);
+    float upperFade    = exp(-el * 1.15);
 
-    vec3 deepTwilight = vec3(0.022, 0.011, 0.008);
-    vec3 bronzeHaze   = vec3(0.72, 0.27, 0.068);
-    vec3 honeyGold    = vec3(1.88, 0.96, 0.30);
-    vec3 ivoryCore    = vec3(3.25, 2.26, 1.18);
+    vec3 nightSky    = vec3(0.010, 0.005, 0.004);
+    vec3 darkBronze  = vec3(0.56, 0.20, 0.045);
+    vec3 warmAmber   = vec3(1.68, 0.78, 0.20);
+    vec3 moltenGold  = vec3(2.85, 1.82, 0.74);
+    vec3 ivoryPeak   = vec3(4.10, 3.05, 1.65);
 
-    vec3 sky = deepTwilight;
-    sky += bronzeHaze * (0.32 + 0.78 * beamWide + 0.48 * rightArch) * (0.38 + 0.62 * midSkyBoost);
-    sky += honeyGold * (0.78 * archWash + 0.46 * beamWide + 0.28 * rightArch) * (0.30 + 0.70 * horizonBoost);
-    sky += ivoryCore * (1.02 * beamCore + 0.36 * archWash) * (0.24 + 0.76 * pow(max(horizonBoost, 0.0001), 1.25));
+    vec3 col = nightSky;
+    col += darkBronze * (0.18 + 0.68 * beamWide + 0.42 * rightArch) * upperFade;
+    col += warmAmber  * (0.62 * archWash + 0.50 * beamWide + 0.30 * rightArch) * (0.22 + 0.78 * horizonBroad);
+    col += moltenGold * (0.78 * beamCore + 0.42 * archWash + 0.55 * bhRim) * (0.18 + 0.82 * horizonTight);
+    col += ivoryPeak  * (0.72 * beamCore + 0.26 * bhRim) * pow(max(horizonTight, 0.0001), 1.35);
 
-    // Modulate gently by event horizon shadow dip above the lower bright rim
-    sky *= 1.0 - 0.34 * coreShadow * smoothstep(0.04, 0.24, elev);
+    // Carve out the dark obsidian shadow of the black hole in steeper upward reflections
+    col *= 1.0 - 0.74 * bhShadow * smoothstep(0.03, 0.18, el);
 
-    return sky;
+    return col;
   }
 
   void main() {
     float yTop = 1.0 - vUv.y;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // --- 1. ABOVE THE HORIZON: Seamless atmospheric twilight haze bridging into 3D Gargantua ---
+    // --- 1. ABOVE THE HORIZON: Seamless warm atmospheric mist bridging into 3D Gargantua ---
     if (yTop < uHorizonY) {
       float above = uHorizonY - yTop;
       if (above > 0.19) {
         discard;
       }
 
-      float lightCenter = mix(0.35, 0.38, uIsPortrait) - uParallax.x * 0.015;
-      float hDist = (vUv.x - lightCenter) / 0.52;
-      float hGlow = exp(-hDist * hDist * 1.35);
+      float lightCenter = mix(0.34, 0.37, uIsPortrait) - uParallax.x * 0.015;
+      float hDist = (vUv.x - lightCenter) / 0.50;
+      float hGlow = exp(-hDist * hDist * 1.38);
 
-      float vFade = exp(-pow(max(above / 0.062, 0.0001), 1.32));
-      float thinRim = exp(-above / 0.011);
+      float vFade = exp(-pow(max(above / 0.060, 0.0001), 1.34));
+      float thinRim = exp(-above / 0.010);
 
-      vec3 hazeCol = mix(vec3(0.62, 0.24, 0.06), vec3(1.48, 0.90, 0.38), hGlow);
-      hazeCol += vec3(0.88, 0.56, 0.22) * thinRim * (0.38 + 0.62 * hGlow);
+      vec3 hazeCol = mix(vec3(0.58, 0.21, 0.05), vec3(1.52, 0.90, 0.36), hGlow);
+      hazeCol += vec3(0.92, 0.58, 0.22) * thinRim * (0.36 + 0.64 * hGlow);
 
-      float alpha = clamp((vFade * (0.16 + 0.38 * hGlow) + thinRim * (0.20 + 0.28 * hGlow)), 0.0, 0.85);
+      float alpha = clamp((vFade * (0.15 + 0.36 * hGlow) + thinRim * (0.18 + 0.26 * hGlow)), 0.0, 0.84);
       gl_FragColor = vec4(acesFilmic(hazeCol), alpha);
       return;
     }
 
-    // --- 2. BELOW THE HORIZON: Real-Time 3D Perspective Water Plane ---
+    // --- 2. BELOW THE HORIZON: True 3D Raymarched Water Surface ---
     float waterBand = max(uShoreY - uHorizonY, 0.04);
-    float dy = max(0.00075, yTop - uHorizonY);
+    float dy = max(0.0008, yTop - uHorizonY);
     float vFrac = clamp((yTop - uHorizonY) / waterBand, 0.0, 1.25);
 
-    // True pinhole perspective projection onto a flat water plane
-    float dist = 0.072 / dy;
-    float worldX = (vUv.x - 0.5) * aspect * dist * 1.50 + uParallax.x * 0.52;
-    float worldZ = dist;
+    // 3D camera ray matching ~46° vertical FOV & ALT 2.09M
+    vec3 ro = vec3(uParallax.x * 0.72, CAM_HEIGHT, 0.0);
+    vec3 rd = normalize(vec3((vUv.x - 0.5) * aspect * 1.05, -dy * 1.18, 1.32));
 
-    // Distance-adaptive finite difference for smooth, alias-free surface normals
-    float eps = 0.0045 + dist * 0.0019;
-    float hC = waterHeight(vec2(worldX, worldZ), dist, uTime);
-    float hX = waterHeight(vec2(worldX + eps, worldZ), dist, uTime);
-    float hZ = waterHeight(vec2(worldX, worldZ + eps), dist, uTime);
+    // Raymarch actual 3D wave crests & troughs!
+    float hitT = traceWaterSurface(ro, rd, uTime);
+    vec3 hitP = ro + rd * hitT;
+    float dist = hitT;
 
-    // Wave slope strength increases gently toward viewer while staying calm & cinematic near horizon
-    float slopeGain = mix(0.24, 0.42, smoothstep(0.0, 1.0, vFrac));
-    float dhdx = ((hX - hC) / eps) * slopeGain * 0.085;
-    float dhdz = ((hZ - hC) / eps) * slopeGain * 0.145;
-    vec3 N = normalize(vec3(-dhdx, 1.0, -dhdz));
+    // Drifting wind "cat's-paw" gust patches across the water:
+    // creates natural alternation between glassy golden mirror slicks and lively dark ruffled water!
+    float windGust = smoothstep(0.20, 0.82, windPatchNoise(hitP.xz * 0.075 + vec2(uTime * 0.065, -uTime * 0.038)));
 
-    // Viewing vector from water point toward camera
-    vec3 V = normalize(vec3(-(vUv.x - 0.5) * aspect * 0.78, dy * 2.55 + 0.032, 1.0));
-    vec3 R = reflect(-V, N);
-    R.y = abs(R.y); // Prevent below-horizon reflection leaks at extreme grazing wave slopes
+    // Compute full-spectrum 3D wave normal & local elevation at hit point
+    float hC = 0.0;
+    vec3 N = getWaterNormal(hitP.xz, dist, uTime, windGust, hC);
 
-    // Physically-based Schlick Fresnel (grazing horizon = mirror gold, near shore = deeper bronze water)
+    // Viewing vector pointing from surface toward camera
+    vec3 V = -rd;
     float NdotV = clamp(dot(N, V), 0.0, 1.0);
-    float fresnel = 0.055 + 0.945 * pow(max(1.0 - NdotV, 0.0001), 4.2);
 
-    // Distorted reflected screen X coordinate for Gargantua sky & structure reflections
-    float reflScreenX = vUv.x + N.x * (0.045 + 0.085 * vFrac);
-    vec3 skyRefl = sampleGargantuaSky(vec2(reflScreenX, vUv.y), R);
+    // Physically calibrated Schlick Fresnel (glassier in slicks, deeper absorption on front-facing wave slopes)
+    float fresnel = 0.028 + 0.972 * pow(max(1.0 - NdotV, 0.0001), 4.6);
 
-    // --- 3. GGX-Style Multi-Lobe Anisotropic Glitter Path from Gargantua's Bright Arch ---
-    float sunX = mix(0.32, 0.36, uIsPortrait) - uParallax.x * 0.015;
-    vec3 L1 = normalize(vec3((sunX - vUv.x) * aspect * 1.45, 0.115, -1.0));
-    vec3 H1 = normalize(L1 + V);
+    // True 3D reflected ray (prevent negative downward grazing reflection leaks smoothly)
+    vec3 R = reflect(rd, N);
+    R.y = max(R.y, 0.002 + abs(R.y) * 0.15);
+
+    // --- 3. DYNAMIC FRAGMENTED SKY REFLECTION + DEPTH VARIATION ---
+    vec3 skyRefl = sampleGargantuaSky3D(R, aspect);
+
+    // Wave-cavity ambient occlusion & self-shadowing:
+    // Deep troughs drop into rich dark espresso/obsidian while wave peaks open to warm gold!
+    float heightNorm = clamp((hC + 0.16) / 0.34, 0.0, 1.0);
+    float troughAO = mix(0.26, 1.08, smoothstep(0.0, 0.85, heightNorm));
+
+    // Directional slope shading: wave faces angled away from Gargantua's glow stay deep dark brown/black
+    float sunX = mix(0.31, 0.35, uIsPortrait) - uParallax.x * 0.015;
+    vec3 Lmain = normalize(vec3((sunX - vUv.x) * aspect * 1.45, 0.135, 1.0));
+    float slopeLit = smoothstep(-0.35, 0.55, dot(N, Lmain));
+
+    // Horizontal light envelope under Gargantua's brightest arch
+    float dPath = (vUv.x - sunX) / 0.46;
+    float pathMask = exp(-dPath * dPath);
+
+    // Deep water volume color (rich obsidian-black -> dark umber -> warm translucent amber in backlit crests!)
+    vec3 abyssBlack  = vec3(0.006, 0.003, 0.002);
+    vec3 deepUmber   = vec3(0.048, 0.019, 0.006);
+    vec3 amberSub    = vec3(0.42, 0.145, 0.024);
+
+    vec3 waterBody = mix(abyssBlack, deepUmber, pathMask * (0.28 + 0.72 * heightNorm));
+
+    // Subsurface scattering (SSS): thin upper wave crests glow translucent burnt-amber when backlit!
+    float crestMask = smoothstep(0.48, 0.96, heightNorm) * smoothstep(0.08, 0.65, max(0.0, N.z + 0.25));
+    waterBody += amberSub * crestMask * (0.25 + 0.75 * pathMask) * (1.0 - vFrac * 0.22);
+
+    // Combine deep shadowed water volume with Fresnel-weighted fragmented Gargantua sky reflection
+    // (Slicks reflect crisper sky; ruffled gust patches break light into higher-contrast sparkling facets!)
+    float reflWeight = clamp(fresnel * mix(1.06, 0.88, windGust) * mix(0.52, 1.08, troughAO), 0.0, 0.97);
+    vec3 waterCol = mix(waterBody * troughAO, skyRefl * mix(0.62, 1.05, troughAO), reflWeight);
+
+    // --- 4. MULTI-SCALE IRREGULAR SPECULAR GLINTS ON 3D WAVE FACETS ---
+    vec3 H1 = normalize(Lmain + V);
     float ndh1 = max(dot(N, H1), 0.0001);
 
-    // Secondary broader glow lobe aligned with the wide golden lower accretion arch
-    float archX = mix(0.45, 0.46, uIsPortrait) - uParallax.x * 0.012;
-    vec3 L2 = normalize(vec3((archX - vUv.x) * aspect * 1.25, 0.16, -1.0));
-    vec3 H2 = normalize(L2 + V);
+    float archX = mix(0.46, 0.47, uIsPortrait) - uParallax.x * 0.012;
+    vec3 Larch = normalize(vec3((archX - vUv.x) * aspect * 1.25, 0.18, 1.0));
+    vec3 H2 = normalize(Larch + V);
     float ndh2 = max(dot(N, H2), 0.0001);
 
-    float specBroad   = pow(ndh2, 10.0) * 0.64;
-    float specSilky   = pow(ndh1, 34.0) * 1.28;
-    float specGlitter = pow(ndh1, 135.0) * 3.10 * smoothstep(0.03, 0.32, vFrac);
+    // Broad warm amber sheen + silky golden crest reflection + razor-crisp dancing micro-sparkles
+    float specBroad   = pow(ndh2, 12.0) * 0.46 * troughAO;
+    float specGolden  = pow(ndh1, 48.0) * 1.35 * smoothstep(0.22, 0.82, heightNorm);
+    float specSparkle = pow(ndh1, 220.0) * 4.40 * smoothstep(0.04, 0.28, vFrac) * mix(0.55, 1.35, windGust);
 
-    // Horizontal attenuation so glitter concentrates under Gargantua's bright luminous path
-    float dPath = (vUv.x - sunX) / 0.44;
-    float pathMask = exp(-dPath * dPath);
     vec3 specular =
-      vec3(1.85, 0.96, 0.32) * specBroad * (0.35 + 0.65 * pathMask) +
-      vec3(2.75, 1.74, 0.72) * specSilky * (0.28 + 0.72 * pathMask) +
-      vec3(3.95, 2.98, 1.65) * specGlitter * (0.25 + 0.75 * pathMask);
+      vec3(1.65, 0.78, 0.22) * specBroad * (0.28 + 0.72 * pathMask) +
+      vec3(2.85, 1.72, 0.62) * specGolden * (0.24 + 0.76 * pathMask) +
+      vec3(4.30, 3.25, 1.70) * specSparkle * (0.22 + 0.78 * pathMask);
 
-    // Deep water body absorption (warm obsidian-espresso with subtle scattered amber under the bright arch)
-    vec3 deepBody = mix(
-      vec3(0.015, 0.007, 0.004),
-      vec3(0.125, 0.050, 0.014),
-      pathMask * (0.45 + 0.55 * (1.0 - vFrac))
-    );
+    waterCol += specular * (0.35 + 0.65 * slopeLit);
 
-    // Slight crest subsurface amber translucency where thin wave ridges face the backlight
-    float crestSSS = smoothstep(0.18, 0.85, hC) * pathMask * (1.0 - vFrac * 0.35);
-    deepBody += vec3(0.24, 0.088, 0.020) * crestSSS;
+    // --- 5. ORGANIC WAVE-DISTORTED STRUCTURE & WINDOW REFLECTIONS ---
+    float shoreProx = smoothstep(0.26, 1.0, vFrac);
+    // True 3D wave normal warps reflection columns organically across facets!
+    float rxObj = vUv.x + N.x * (0.042 + 0.068 * (1.0 - shoreProx));
+    float facetBreak = smoothstep(-0.14, 0.24, N.z + 0.04) * smoothstep(0.18, 0.88, heightNorm);
 
-    vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel * 1.04, 0.0, 0.98)) + specular;
+    // 5a. Farmhouse dark shadow silhouette reflection fractured across the waves
+    float houseMask = smoothstep(uHouseX.x - 0.014, uHouseX.x + 0.010, rxObj)
+                    * (1.0 - smoothstep(uHouseX.y - 0.010, uHouseX.y + 0.014, rxObj));
+    float houseReflFade = smoothstep(0.20, 0.96, vFrac);
+    waterCol *= 1.0 - houseMask * houseReflFade * (0.66 + 0.16 * (1.0 - heightNorm));
 
-    // --- 4. REAL WAVE-DISTORTED STRUCTURE & WINDOW REFLECTIONS IN THE WATER ---
-    // Structures sit on the shoreline (vFrac ~ 1.0) and cast reflections upward/outward on the near water
-    float shoreProx = smoothstep(0.28, 1.0, vFrac);
-    float rxObj = vUv.x + N.x * (0.022 + 0.045 * (1.0 - shoreProx));
+    // 5b. Shimmering golden porch windows & crimson-amber doorway broken into dancing wave ribbons
+    float winFade = smoothstep(0.32, 0.98, vFrac) * (0.28 + 0.72 * facetBreak);
 
-    // 4a. Farmhouse dark mass shadow reflection stretching into the water near shore
-    float houseMask = smoothstep(uHouseX.x - 0.012, uHouseX.x + 0.012, rxObj)
-                    * (1.0 - smoothstep(uHouseX.y - 0.012, uHouseX.y + 0.012, rxObj));
-    float houseReflFade = smoothstep(0.22, 0.96, vFrac);
-    waterCol *= 1.0 - houseMask * houseReflFade * 0.72;
-
-    // 4b. Shimmering warm golden porch window & crimson doorway reflections dancing on wave slopes!
-    float waveShimmer = smoothstep(-0.08, 0.14, N.z + 0.05) * (0.55 + 0.45 * smoothstep(-0.2, 0.6, hC));
-    float winFade = smoothstep(0.36, 0.98, vFrac) * waveShimmer;
-
-    // Porch warm golden windows reflection band
     float porchWinMask = smoothstep(uHouseLights.x - 0.008, uHouseLights.x + 0.006, rxObj)
                        * (1.0 - smoothstep(uHouseLights.y - 0.006, uHouseLights.y + 0.008, rxObj));
-    // Break porch reflection into subtle vertical window columns
-    float winCols = 0.52 + 0.48 * sin((rxObj - uHouseLights.x) / max(0.001, uHouseLights.y - uHouseLights.x) * 31.4);
-    waterCol += vec3(1.42, 0.76, 0.22) * porchWinMask * winCols * winFade * 0.52;
+    float winCols = 0.45 + 0.55 * sin((rxObj - uHouseLights.x) / max(0.001, uHouseLights.y - uHouseLights.x) * 31.4 + N.x * 4.0);
+    waterCol += vec3(1.52, 0.78, 0.20) * porchWinMask * winCols * winFade * 0.56;
 
-    // Signature warm crimson-amber right doorway reflection shimmering in the dark right water
-    float dRed = (rxObj - uHouseLights.z) / 0.016;
-    float redMask = exp(-dRed * dRed);
-    waterCol += vec3(1.58, 0.30, 0.06) * redMask * winFade * 0.66;
+    float dRed = (rxObj - uHouseLights.z) / 0.018;
+    waterCol += vec3(1.70, 0.30, 0.05) * exp(-dRed * dRed) * winFade * 0.72;
 
-    // Right bright window reflection
-    float dRWin = (rxObj - uHouseLights.w) / 0.012;
-    float rWinMask = exp(-dRWin * dRWin);
-    waterCol += vec3(1.50, 0.84, 0.26) * rWinMask * winFade * 0.54;
+    float dRWin = (rxObj - uHouseLights.w) / 0.013;
+    waterCol += vec3(1.58, 0.86, 0.24) * exp(-dRWin * dRWin) * winFade * 0.58;
 
-    // 4c. Pickup truck subtle silhouette reflection on the wet shoreline strip
+    // 5c. Pickup truck irregular reflection on the near shore water
     float truckMask = smoothstep(uTruckX.x - 0.006, uTruckX.x + 0.008, rxObj)
                     * (1.0 - smoothstep(uTruckX.y - 0.008, uTruckX.y + 0.006, rxObj));
-    float truckReflFade = smoothstep(0.66, 0.99, vFrac);
-    waterCol *= 1.0 - truckMask * truckReflFade * 0.58;
+    waterCol *= 1.0 - truckMask * smoothstep(0.62, 0.99, vFrac) * 0.62;
 
-    // 4d. Windmill slender faint reflection
-    float dMill = (rxObj - uWindmillX) / 0.008;
-    waterCol *= 1.0 - exp(-dMill * dMill) * smoothstep(0.42, 0.98, vFrac) * 0.32;
+    // 5d. Windmill slender broken reflection
+    float dMill = (rxObj - uWindmillX) / 0.009;
+    waterCol *= 1.0 - exp(-dMill * dMill) * smoothstep(0.40, 0.98, vFrac) * 0.36;
 
-    // --- 5. HORIZON ATMOSPHERIC PERSPECTIVE & SHORELINE WET-EDGE SPECULAR ---
-    // Silky golden atmospheric scattering right at the far waterline
-    float horizonMist = exp(-vFrac * 18.0);
-    vec3 mistTint = mix(vec3(0.58, 0.22, 0.055), vec3(2.15, 1.42, 0.64), pathMask);
-    waterCol = mix(waterCol, mistTint, horizonMist * 0.62);
+    // --- 6. HORIZON ATMOSPHERIC DEPTH & ORGANIC WET SHORELINE EDGE ---
+    // Far distance atmospheric veil dissolves distant waves smoothly into the golden horizon
+    float horizonFog = smoothstep(42.0, 142.0, dist);
+    vec3 fogColor = mix(vec3(0.42, 0.16, 0.038), vec3(2.05, 1.32, 0.56), pathMask);
+    waterCol = mix(waterCol, fogColor, horizonFog * 0.66);
 
-    // Subtle thin bright backlit water-rim & wet shore glint right before the grass edge
-    float shoreNorm = (yTop - (uShoreY - 0.002)) / 0.0085;
+    // Subtle organic wave-lapped golden sheen right along the wet shoreline edge
+    float shoreJitter = hC * 0.010;
+    float shoreNorm = (yTop - (uShoreY - 0.002 + shoreJitter)) / 0.009;
     float wetRim = exp(-shoreNorm * shoreNorm);
-    float dShoreL = (vUv.x - 0.44) / 0.40;
-    float shoreLight = (0.32 + 0.68 * exp(-dShoreL * dShoreL)) * (1.0 - houseMask * 0.62);
-    waterCol += vec3(1.98, 1.24, 0.46) * wetRim * shoreLight * (0.48 + 0.52 * smoothstep(-0.15, 0.45, hC));
+    float dShoreL = (vUv.x - 0.43) / 0.40;
+    float shoreLight = (0.26 + 0.74 * exp(-dShoreL * dShoreL)) * (1.0 - houseMask * 0.65);
+    waterCol += vec3(1.85, 1.12, 0.38) * wetRim * shoreLight * (0.35 + 0.65 * smoothstep(0.2, 0.85, heightNorm));
 
     // Smooth dark earth transition directly beneath the shoreline (behind grass roots)
-    float belowShore = smoothstep(uShoreY - 0.001, uShoreY + 0.012, yTop);
-    waterCol = mix(waterCol, vec3(0.016, 0.009, 0.005), belowShore);
+    float belowShore = smoothstep(uShoreY - 0.001 + shoreJitter, uShoreY + 0.012, yTop);
+    waterCol = mix(waterCol, vec3(0.014, 0.007, 0.004), belowShore);
 
-    // Edge cinematic falloff on far left & far right
-    float edgeDist = max(abs(vUv.x - 0.46) * 1.45, 0.0001);
-    float edgeVignette = 1.0 - 0.30 * pow(edgeDist, 2.2);
-    waterCol *= clamp(edgeVignette, 0.55, 1.0);
+    // Natural cinema edge darkening toward far left/right periphery
+    float edgeDist = max(abs(vUv.x - 0.45) * 1.48, 0.0001);
+    float edgeVignette = 1.0 - 0.34 * pow(edgeDist, 2.2);
+    waterCol *= clamp(edgeVignette, 0.50, 1.0);
 
-    // ACES filmic tone mapping + subtle gamma calibration + film dither
+    // ACES filmic tone mapping + warm highlight curve + blue-noise film dither
     vec3 mapped = acesFilmic(max(waterCol, vec3(0.0)));
-    mapped = pow(max(mapped, vec3(0.0001)), vec3(0.95));
+    mapped = pow(max(mapped, vec3(0.0001)), vec3(0.96));
     mapped += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
 
-    // Fade out cleanly below the grass roots so we don't waste fill below bottom bank
     float alpha = 1.0 - smoothstep(uShoreY + 0.025, uShoreY + 0.06, yTop);
     gl_FragColor = vec4(mapped, alpha);
   }
@@ -357,10 +501,11 @@ function createProgram(gl, vsSrc, fsSrc) {
 }
 
 /**
- * Real-time WebGL GLSL cinematic reflective water plane.
- * Features true 3D perspective projection, multi-octave anisotropic lake swells & capillary
- * ripples, Schlick Fresnel, 3-lobe GGX Gargantua specular glints, ACES filmic tone mapping,
- * and live wave-distorted reflections of the farmhouse, lit windows, windmill, and pickup truck.
+ * Cinema-grade 3D raymarched WebGL GLSL water surface.
+ * Uses a multi-directional non-periodic wave spectrum (cross-sea swells, irregular crests,
+ * troughs, drifting wind gusts & capillary micro-ripples), slab-bounded 3D heightfield tracing,
+ * Fresnel + subsurface amber crest glow, and fragmented dynamic reflections of Gargantua and
+ * the shoreline homestead.
  */
 export default function HorizonWaterCanvas({ pointerRef, quality }) {
   const canvasRef = useRef(null);
