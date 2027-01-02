@@ -34,7 +34,10 @@ export const BLACK_HOLE_CONFIG = {
   rotation: [0.135, 0.03, 0.16],
   // Large physical scale calibrated to the deeper camera distance so it dominates the sky
   scale: 10.5,
-  diskInnerRs: 2.72,
+  // Relativistic Kerr spin parameter a* (creates genuine frame-dragging & D-shaped shadow asymmetry)
+  kerrSpin: 0.82,
+  // Kerr prograde ISCO moves inward compared to static Schwarzschild (3.0 R_s)
+  diskInnerRs: 2.22,
   diskOuterRs: 12.0,
   diskHeightRs: 0.34,
   spinSpeed: 0.40,
@@ -76,7 +79,7 @@ export const QUALITY_PROFILES = {
     dustCount: 260,
     nebulaCount: 5,
     nebulaOctaves: 4,
-    blackHoleSteps: 50,
+    blackHoleSteps: 56,
     enablePostProcessing: true,
   },
   mobile: {
@@ -88,7 +91,7 @@ export const QUALITY_PROFILES = {
     dustCount: 120,
     nebulaCount: 3,
     nebulaOctaves: 3,
-    blackHoleSteps: 36,
+    blackHoleSteps: 38,
     enablePostProcessing: false,
   },
 };
