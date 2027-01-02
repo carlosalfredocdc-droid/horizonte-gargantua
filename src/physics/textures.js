@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildRayTable, WIDTH, STEPS } from './optics.js';
+import { gasBakeVertexShader, gasBakeFragmentShader } from '../shaders/gasBake.js';
 
 export function lensMap(floatLinear) {
   const values = buildRayTable();
@@ -41,4 +42,29 @@ export function gasMap() {
   map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   return map;
+}
+
+// High-resolution accretion gas, drawn once by the GPU and then only sampled.
+// Returns the render target. Call bakeGas again if the WebGL context is restored.
+export function createGasTarget() {
+  return new THREE.WebGLRenderTarget(2048, 1024, {
+    depthBuffer: false, generateMipmaps: true,
+    wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+  });
+}
+
+export function bakeGas(gl, target) {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: gasBakeVertexShader, fragmentShader: gasBakeFragmentShader,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const previous = gl.getRenderTarget();
+  gl.setRenderTarget(target);
+  gl.render(quad, new THREE.Camera());
+  gl.setRenderTarget(previous);
+  quad.geometry.dispose();
+  material.dispose();
 }

@@ -33,6 +33,12 @@ El motor conserva la métrica de Schwarzschild del proyecto. El gas orbita un ag
 
 El color, la turbulencia, el halo de las imágenes que quedan por debajo de un píxel y la franja diagonal que atraviesa la sombra se ajustaron artísticamente. La iluminación del lago usa una aproximación direccional. La escena no simula la dinámica del plasma ni la respuesta gravitatoria de la Tierra.
 
+### Textura del gas
+
+`src/shaders/gasBake.js` dibuja una sola vez, al iniciar, una textura periódica de 2048 × 1024. Guarda la densidad, los filamentos, la temperatura y la pendiente del relieve. El disco la lee en dos fases de flujo que se relevan, más una capa de detalle en los primeros planos. El brillo suave se comprime antes de aplicar la textura, de modo que el lado que se acerca conserva su detalle. El relieve recibe luz rasante desde el borde interior.
+
+Las estrellas y nebulosas del espacio profundo consultan la misma tabla de trayectorias (`src/shaders/gargantuaRays.js`) y quedan ocultas detrás de la sombra y del disco. El fondo galáctico se hornea al iniciar en un mapa cúbico. En la vista completa de Gargantua desaparece el crepúsculo terrestre.
+
 ## Rendimiento
 
 La resolución del cielo se ajusta por separado de la del primer plano. Las capas del lago, la vegetación y los edificios solo reservan la franja de pantalla que necesitan. El render de escritorio activa el resplandor HDR cuando la GPU admite el formato necesario. En móvil se aplica directamente la curva de color.
@@ -40,6 +46,15 @@ La resolución del cielo se ajusta por separado de la del primer plano. Las capa
 Las cuatro pruebas numéricas contrastan la tabla del procesador con integrales independientes y condiciones de captura y escape. No validan por sí solas el resultado visual de una GPU. El contador en pantalla mide la frecuencia de las llamadas de animación del navegador. La fluidez depende del dispositivo, el navegador, el tamaño de ventana y el modo de energía.
 
 ### Mediciones locales
+
+Comparación del costo de dibujar el cielo con un procesador gráfico por software (SwiftShader), 960 × 600, mediana de 5 a 9 cuadros, sin posprocesado. Sirve para comparar versiones, no para predecir los FPS de una GPU real.
+
+| Vista | Antes | Textura horneada |
+| --- | --- | --- |
+| Horizonte | 687 ms | 503 ms |
+| Gargantua completo | 569 ms | 418 ms |
+
+Las cifras siguientes corresponden a una versión anterior del sombreado.
 
 Pruebas con Chrome sin interfaz, aceleración Metal en Apple M5 y WebGL 2. Las dimensiones indican el área de la ventana en píxeles CSS. Se dejó transcurrir 1,8 s antes de medir la cadencia de las llamadas a `requestAnimationFrame`. Las capturas se tomaron después de cada medición.
 

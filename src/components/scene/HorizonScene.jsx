@@ -50,7 +50,7 @@ function Sky({quality, pointerRef, deepSpaceRef}) {
   return (
     <>
       <HorizonCamera quality={quality} pointerRef={pointerRef} deepSpaceRef={deepSpaceRef} />
-      <BlackHole quality={quality} hdr={hdr} />
+      <BlackHole quality={quality} hdr={hdr} deepSpaceRef={deepSpaceRef} />
       <DeepSpaceEnvironment quality={quality} hdr={hdr} deepSpaceRef={deepSpaceRef} />
       <DeepSpace quality={quality} />
       <PostProcessing enabled={hdr} />

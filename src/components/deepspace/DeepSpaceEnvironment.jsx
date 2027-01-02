@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BLACK_HOLE_CONFIG } from '../../config/universeConfig';
 import { DEEP_SPACE_PROFILES, GALACTIC_FRAME } from './deepSpaceConfig';
+import { createCosmosTarget, bakeCosmos } from './cosmosBake';
 import { buildStarLayerGeometry, buildDistantGalaxiesGeometry } from './starfieldGenerator';
 import {
   deepSpaceBackdropVertexShader,
@@ -23,8 +24,8 @@ import {
  *  - 3 draw calls: GPU-instanced multi-depth parallax star populations
  *                  (distant background, intermediate shell, nearby parallax layer)
  *
- * Reads the frozen `gargantua-black-hole` mesh's world matrix directly from the scene
- * graph without modifying BlackHole.jsx or blackHoleGeodesic.js.
+ * Reads the `gargantua-black-hole` mesh's world matrix and ray table directly from the
+ * scene graph, so the sky is hidden exactly where the hole and its disk are.
  */
 export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
   const backdropMatRef = useRef(null);
@@ -48,6 +49,30 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
 
   const profile = quality.tier === 'mobile' ? DEEP_SPACE_PROFILES.mobile : DEEP_SPACE_PROFILES.high;
   const gl = useThree((s) => s.gl);
+
+  const invalidate = useThree((s) => s.invalidate);
+
+  // Half-float targets are missing only on a few old GPUs. Those keep the live noise.
+  const canBake = gl.extensions.has('EXT_color_buffer_float')
+    || gl.extensions.has('EXT_color_buffer_half_float');
+  const cosmosTarget = useMemo(
+    () => (canBake ? createCosmosTarget(profile.cosmosCubeSize) : null),
+    [canBake, profile.cosmosCubeSize]
+  );
+  useLayoutEffect(() => {
+    if (!cosmosTarget) return undefined;
+    const bake = () => {
+      bakeCosmos(gl, cosmosTarget, galacticNormal, galacticCore);
+      invalidate();
+    };
+    bake();
+    const canvas = gl.domElement;
+    canvas.addEventListener('webglcontextrestored', bake);
+    return () => {
+      canvas.removeEventListener('webglcontextrestored', bake);
+      cosmosTarget.dispose();
+    };
+  }, [cosmosTarget, galacticCore, galacticNormal, gl, invalidate]);
 
   // Build deterministic GPU-instanced geometries once per quality tier
   const geometries = useMemo(() => {
@@ -126,6 +151,7 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
       uReducedMotion: { value: quality.prefersReducedMotion ? 1 : 0 },
       uBlackHoleScale: { value: BLACK_HOLE_CONFIG.scale },
       uDiskOuter: { value: BLACK_HOLE_CONFIG.diskOuterRs },
+      uRays: { value: null },
       uBlackHolePos: { value: bhPosVec },
       uBlackHoleInvMatrix: { value: invBhMatrix },
       uGalacticNormal: { value: galacticNormal },
@@ -153,8 +179,10 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
         uBlackHoleScale: sharedUniforms.uBlackHoleScale,
         uDiskOuter: sharedUniforms.uDiskOuter,
         uBlackHoleInvMatrix: sharedUniforms.uBlackHoleInvMatrix,
+        uRays: sharedUniforms.uRays,
         uGalacticNormal: sharedUniforms.uGalacticNormal,
         uGalacticCore: sharedUniforms.uGalacticCore,
+        uCosmos: { value: cosmosTarget?.texture ?? null },
       },
       galaxies: {
         uZoomOut: sharedUniforms.uZoomOut,
@@ -162,6 +190,7 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
         uBlackHoleScale: sharedUniforms.uBlackHoleScale,
         uDiskOuter: sharedUniforms.uDiskOuter,
         uBlackHoleInvMatrix: sharedUniforms.uBlackHoleInvMatrix,
+        uRays: sharedUniforms.uRays,
       },
       distant: {
         ...sharedUniforms,
@@ -185,10 +214,14 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
         uParallaxStrength: { value: 1.0 },
       },
     }),
-    [sharedUniforms]
+    [cosmosTarget, sharedUniforms]
   );
 
   const defines = useMemo(() => (hdr ? { HDR_PASS: 1 } : {}), [hdr]);
+  const backdropDefines = useMemo(
+    () => (canBake ? { ...defines, BAKED_COSMOS: 1 } : defines),
+    [canBake, defines]
+  );
 
   useFrame(({ scene, camera }, delta) => {
     const dt = Math.min(delta, 0.08);
@@ -215,6 +248,11 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
     const bhMesh = scene.getObjectByName('gargantua-black-hole');
     if (bhMesh) {
       invBhMatrix.copy(bhMesh.matrixWorld).invert();
+      // R3F copies uniform entries when a material mounts, so write to the materials.
+      const rays = bhMesh.material.uniforms.uRays.value;
+      for (const ref of [backdropMatRef, galaxiesMatRef, distantStarsMatRef, midStarsMatRef, nearStarsMatRef]) {
+        if (ref.current) ref.current.uniforms.uRays.value = rays;
+      }
     } else {
       fallbackMat.compose(bhPosVec, fallbackQuat, fallbackScale);
       invBhMatrix.copy(fallbackMat).invert();
@@ -231,7 +269,7 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
         <shaderMaterial
           key={`backdrop-${matKey}`}
           ref={backdropMatRef}
-          defines={defines}
+          defines={backdropDefines}
           vertexShader={deepSpaceBackdropVertexShader}
           fragmentShader={deepSpaceBackdropFragmentShader}
           uniforms={layerUniforms.backdrop}

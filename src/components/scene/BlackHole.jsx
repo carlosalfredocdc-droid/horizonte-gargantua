@@ -1,17 +1,19 @@
-import { useMemo, useRef, useEffect } from 'react';
+import { useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BLACK_HOLE_CONFIG as config } from '../../config/universeConfig';
-import { lensMap, gasMap } from '../../physics/textures';
+import { lensMap, gasMap, createGasTarget, bakeGas } from '../../physics/textures';
 import {
   blackHoleGeodesicVertexShader,
   blackHoleGeodesicFragmentShader,
 } from '../../shaders/blackHoleGeodesic';
 
-export default function BlackHole({ quality, hdr }) {
+export default function BlackHole({ quality, hdr, deepSpaceRef }) {
   const meshRef = useRef(null);
   const matRef = useRef(null);
   const gl = useThree(s => s.gl);
+  const invalidate = useThree(s => s.invalidate);
+  const gasTarget = useMemo(() => createGasTarget(), []);
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
     uScale: { value: config.scale },
@@ -21,11 +23,25 @@ export default function BlackHole({ quality, hdr }) {
     uInvModelMatrix: { value: new THREE.Matrix4() },
     uRays: { value: lensMap(gl.extensions.has('OES_texture_float_linear')) },
     uNoise: { value: gasMap() },
-  }), [gl]);
+    uGas: { value: gasTarget.texture },
+    uSpace: { value: 0 },
+  }), [gl, gasTarget]);
   useEffect(() => () => {
     uniforms.uRays.value.dispose();
     uniforms.uNoise.value.dispose();
   }, [uniforms]);
+
+  useLayoutEffect(() => {
+    const bake = () => { bakeGas(gl, gasTarget); invalidate(); };
+    bake();
+    // Baked pixels live only on the GPU and are lost together with the context.
+    const canvas = gl.domElement;
+    canvas.addEventListener('webglcontextrestored', bake);
+    return () => {
+      canvas.removeEventListener('webglcontextrestored', bake);
+      gasTarget.dispose();
+    };
+  }, [gl, gasTarget, invalidate]);
 
   useFrame(({ camera }, delta) => {
     const mesh = meshRef.current;
@@ -39,6 +55,10 @@ export default function BlackHole({ quality, hdr }) {
       mat.uniforms.uTime.value += dt;
       mat.uniforms.uCoordinateTime.value += dt * config.timeScale / Math.sqrt(1 - 1 / radius);
     }
+    // Earth's twilight fades away as the camera leaves for open space.
+    const ds = deepSpaceRef?.current;
+    mat.uniforms.uSpace.value = ds
+      ? THREE.MathUtils.smoothstep(ds.solo, .05, .8) * THREE.MathUtils.smoothstep(ds.zoom, .05, .5) : 0;
     const t = mat.uniforms.uTime.value;
     mesh.rotation.x = config.rotation[0] + Math.sin(t * .09) * .012;
     mesh.rotation.z = config.rotation[2] + Math.cos(t * .07) * .010;

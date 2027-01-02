@@ -5,6 +5,7 @@
 
 export const DEEP_SPACE_PROFILES = {
   high: {
+    cosmosCubeSize: 768,
     distantStarCount: 8200,
     intermediateStarCount: 3200,
     nearbyStarCount: 1100,
@@ -13,6 +14,7 @@ export const DEEP_SPACE_PROFILES = {
     enableDiffractionGlint: 1.0,
   },
   mobile: {
+    cosmosCubeSize: 512,
     distantStarCount: 3600,
     intermediateStarCount: 1450,
     nearbyStarCount: 480,
