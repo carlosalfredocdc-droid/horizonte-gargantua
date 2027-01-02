@@ -76,7 +76,7 @@ export const QUALITY_PROFILES = {
     dustCount: 260,
     nebulaCount: 5,
     nebulaOctaves: 4,
-    blackHoleSteps: 50,
+    blackHoleSteps: 56,
     enablePostProcessing: true,
   },
   mobile: {
@@ -88,7 +88,7 @@ export const QUALITY_PROFILES = {
     dustCount: 120,
     nebulaCount: 3,
     nebulaOctaves: 3,
-    blackHoleSteps: 36,
+    blackHoleSteps: 40,
     enablePostProcessing: false,
   },
 };
