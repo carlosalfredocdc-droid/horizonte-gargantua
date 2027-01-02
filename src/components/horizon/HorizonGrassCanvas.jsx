@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getHorizonMetrics, getStructureScreenBounds } from './horizonLayout';
+import { bakePhotorealisticSoil } from './renderers/paintSoilSurface';
 
 // Rich multi-tone earthy prairie stem palettes (obsidian -> peat -> warm olive-umber -> sienna -> sunlit ochre)
 const STEM_PALETTE = [
@@ -63,7 +64,7 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
     let layers = [];
     let seedPlumes = [];
     let wildWeeds = [];
-    let pebbles = [];
+    let soilLayer = null;
     let dustMotes = [];
     let terrainRidge = [];
 
@@ -95,18 +96,18 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
         terrainRidge.push({ u, dy: undulation });
       }
 
-      // Small dark earth clods & shoreline stones catching grazing gold
-      pebbles = [];
-      const pebbleCount = isLowTier ? 38 : 75;
-      for (let i = 0; i < pebbleCount; i++) {
-        pebbles.push({
-          xNorm: -0.02 + rand() * 1.04,
-          depthRow: rand() * 0.24,
-          rx: 1.5 + rand() * 3.8,
-          ry: 0.9 + rand() * 1.9,
-          rot: (rand() - 0.5) * 0.6,
-        });
-      }
+      // Bake photorealistic 3D normal-mapped rural soil surface offscreen (zero per-frame cost)
+      const { shoreY: baseShoreY } = getHorizonMetrics(width, height, 0);
+      const baseFieldH = Math.max(80, height - baseShoreY + 24);
+      soilLayer = bakePhotorealisticSoil({
+        width,
+        fieldH: baseFieldH,
+        padX: 36,
+        padTop: 10,
+        terrainRidge,
+        isPortrait: quality.isPortrait,
+        isLowTier,
+      });
 
       // 2. Four depth-LOD grass strata with organic clumping, varied thicknesses & olive/amber tones
       const baseCounts = isLowTier
@@ -348,36 +349,26 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
         return shadowOcc;
       };
 
-      // --- 1. SCULPTED MICRO-TERRAIN SHORELINE BANK & SOIL BED ---
-      const soilGrad = ctx.createLinearGradient(0, shoreY - 2, 0, height);
-      soilGrad.addColorStop(0, '#261408');
-      soilGrad.addColorStop(0.14, '#160b05');
-      soilGrad.addColorStop(0.48, '#0a0503');
-      soilGrad.addColorStop(1, '#020102');
-
-      ctx.fillStyle = soilGrad;
-      ctx.beginPath();
-      ctx.moveTo(-20, height + 10);
-      for (let i = 0; i < terrainRidge.length; i++) {
-        const pt = terrainRidge[i];
-        const rx = -16 + pt.u * (width + 32) - px * 11;
-        const ry = shoreY + 1.5 + pt.dy;
-        if (i === 0) ctx.lineTo(rx, ry);
-        else ctx.lineTo(rx, ry);
+      // --- 1. PHOTOREALISTIC 3D NORMAL-MAPPED RURAL SOIL SURFACE ---
+      if (soilLayer) {
+        ctx.drawImage(
+          soilLayer.canvas,
+          -soilLayer.padX - px * 11,
+          shoreY - soilLayer.padTop,
+          soilLayer.totalW,
+          soilLayer.totalH
+        );
       }
-      ctx.lineTo(width + 20, height + 10);
-      ctx.closePath();
-      ctx.fill();
 
       // Thin grazing golden rim catching the top edge of the organic shoreline dirt contour
       const bankRimGrad = ctx.createLinearGradient(0, shoreY, width, shoreY);
-      bankRimGrad.addColorStop(0, 'rgba(180, 96, 34, 0.18)');
-      bankRimGrad.addColorStop(0.38, 'rgba(255, 206, 118, 0.54)');
-      bankRimGrad.addColorStop(0.60, 'rgba(225, 138, 52, 0.32)');
-      bankRimGrad.addColorStop(0.85, 'rgba(102, 46, 14, 0.10)');
-      bankRimGrad.addColorStop(1, 'rgba(24, 10, 4, 0.04)');
+      bankRimGrad.addColorStop(0, 'rgba(180, 96, 34, 0.16)');
+      bankRimGrad.addColorStop(0.38, 'rgba(255, 206, 118, 0.48)');
+      bankRimGrad.addColorStop(0.60, 'rgba(225, 138, 52, 0.28)');
+      bankRimGrad.addColorStop(0.85, 'rgba(102, 46, 14, 0.08)');
+      bankRimGrad.addColorStop(1, 'rgba(24, 10, 4, 0.03)');
       ctx.strokeStyle = bankRimGrad;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       for (let i = 0; i < terrainRidge.length; i++) {
         const pt = terrainRidge[i];
@@ -388,38 +379,20 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
       }
       ctx.stroke();
 
-      // Warm golden bounced skylight bathing the upper dry earth beneath Gargantua
+      // Subtle warm bounced skylight bathing the upper soil beneath Gargantua
       const groundGlow = ctx.createRadialGradient(
         lightCenterX + width * 0.06,
-        shoreY + fieldH * 0.12,
+        shoreY + fieldH * 0.11,
         10,
         lightCenterX + width * 0.06,
-        shoreY + fieldH * 0.16,
-        width * 0.56
+        shoreY + fieldH * 0.15,
+        width * 0.54
       );
-      groundGlow.addColorStop(0, 'rgba(218, 132, 48, 0.32)');
-      groundGlow.addColorStop(0.45, 'rgba(132, 68, 22, 0.16)');
+      groundGlow.addColorStop(0, 'rgba(224, 138, 52, 0.20)');
+      groundGlow.addColorStop(0.45, 'rgba(132, 68, 22, 0.09)');
       groundGlow.addColorStop(1, 'rgba(10, 5, 3, 0)');
       ctx.fillStyle = groundGlow;
       ctx.fillRect(0, shoreY + 1, width, fieldH);
-
-      // Subtle scattered earth clods & shoreline stones with tiny sunlit golden top glints
-      for (let i = 0; i < pebbles.length; i++) {
-        const pb = pebbles[i];
-        const pbx = pb.xNorm * width - px * (12 + pb.depthRow * 14);
-        const pby = shoreY + 3 + pb.depthRow * fieldH;
-        const occ = evalShadowOcc(pbx, pb.depthRow);
-        ctx.fillStyle = '#090402';
-        ctx.beginPath();
-        ctx.ellipse(pbx, pby, pb.rx, pb.ry, pb.rot, 0, Math.PI * 2);
-        ctx.fill();
-        if (occ < 0.45) {
-          ctx.fillStyle = `rgba(248, 178, 86, ${(0.22 * (1 - occ)).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.ellipse(pbx - 0.3, pby - pb.ry * 0.45, pb.rx * 0.72, pb.ry * 0.4, pb.rot, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
 
       // --- 2. DIRECTIONAL CAST SHADOWS & WARM WINDOW LIGHT POOLS ON SOIL ---
       const drawCastShadowPoly = (xLeft, xRight, reachFrac, skewRight, opacity) => {
