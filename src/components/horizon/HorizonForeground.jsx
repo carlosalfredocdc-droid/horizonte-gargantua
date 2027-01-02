@@ -65,63 +65,63 @@ export default function HorizonForeground({ pointerRef, quality }) {
           <defs>
             {/* Warm golden backlit rim gradient */}
             <linearGradient id="rimGold" x1="0" y1="0" x2="1" y2="0.4">
-              <stop offset="0%" stopColor="#fff0cf" stopOpacity="0.95" />
-              <stop offset="48%" stopColor="#f0b66e" stopOpacity="0.68" />
-              <stop offset="100%" stopColor="#945024" stopOpacity="0.18" />
+              <stop offset="0%" stopColor="#ffeab8" stopOpacity="0.98" />
+              <stop offset="45%" stopColor="#f5a642" stopOpacity="0.78" />
+              <stop offset="100%" stopColor="#a84a14" stopOpacity="0.28" />
             </linearGradient>
 
-            {/* Roof slope catching warm ambient Gargantua glow on the left fading to deep umber */}
-            <linearGradient id="houseRoofLeft" x1="0" y1="0.15" x2="1" y2="0.88">
-              <stop offset="0%" stopColor="#422411" />
-              <stop offset="32%" stopColor="#2a150a" />
-              <stop offset="72%" stopColor="#170b06" />
-              <stop offset="100%" stopColor="#0f0704" />
+            {/* Roof slope catching rich warm Gargantua amber glow on the left fading to deep umber */}
+            <linearGradient id="houseRoofLeft" x1="0" y1="0.12" x2="1" y2="0.88">
+              <stop offset="0%" stopColor="#5e2c0f" />
+              <stop offset="30%" stopColor="#3b1a09" />
+              <stop offset="68%" stopColor="#1e0c05" />
+              <stop offset="100%" stopColor="#110704" />
             </linearGradient>
 
             {/* Right gable roof overhang shadow */}
             <linearGradient id="houseRoofRight" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#1f0f08" />
-              <stop offset="100%" stopColor="#0a0503" />
+              <stop offset="0%" stopColor="#261107" />
+              <stop offset="100%" stopColor="#0b0503" />
             </linearGradient>
 
-            {/* Left porch clapboard wall subtly warmed by indoor window light */}
+            {/* Left porch clapboard wall subtly warmed by indoor amber light */}
             <linearGradient id="houseSideWall" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#160a05" />
-              <stop offset="52%" stopColor="#261309" />
-              <stop offset="100%" stopColor="#1a0c06" />
+              <stop offset="0%" stopColor="#1c0b05" />
+              <stop offset="50%" stopColor="#331708" />
+              <stop offset="100%" stopColor="#1f0d05" />
             </linearGradient>
 
             {/* Front/right 3/4 gable facade */}
             <linearGradient id="houseFrontWall" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#190c06" />
-              <stop offset="60%" stopColor="#110804" />
-              <stop offset="100%" stopColor="#090403" />
+              <stop offset="0%" stopColor="#200d05" />
+              <stop offset="60%" stopColor="#140804" />
+              <stop offset="100%" stopColor="#0a0403" />
             </linearGradient>
 
-            {/* Bright cozy warm window glass gradient */}
+            {/* Rich warm honey-cream window glass gradient */}
             <linearGradient id="windowCream" x1="0.5" y1="0" x2="0.5" y2="1">
-              <stop offset="0%" stopColor="#fff7e2" />
-              <stop offset="55%" stopColor="#ffdfa4" />
-              <stop offset="100%" stopColor="#f2a858" />
+              <stop offset="0%" stopColor="#fff0c6" />
+              <stop offset="52%" stopColor="#ffc86e" />
+              <stop offset="100%" stopColor="#e88228" />
             </linearGradient>
 
             {/* Warm amber-red hearth glow for right entry doorway & center porch window */}
             <radialGradient id="hearthRedGlow" cx="50%" cy="46%" r="62%">
-              <stop offset="0%" stopColor="#ff8842" />
-              <stop offset="48%" stopColor="#c43b16" />
-              <stop offset="100%" stopColor="#561408" />
+              <stop offset="0%" stopColor="#ff9a42" />
+              <stop offset="46%" stopColor="#d13b12" />
+              <stop offset="100%" stopColor="#5e1406" />
             </radialGradient>
 
             {/* Warm window light spill cast down onto porch floor & ground */}
             <radialGradient id="porchSpill" cx="50%" cy="30%" r="55%">
-              <stop offset="0%" stopColor="#ffca7a" stopOpacity="0.46" />
-              <stop offset="55%" stopColor="#d47a32" stopOpacity="0.18" />
+              <stop offset="0%" stopColor="#ffb856" stopOpacity="0.58" />
+              <stop offset="55%" stopColor="#d96e20" stopOpacity="0.24" />
               <stop offset="100%" stopColor="#000000" stopOpacity="0" />
             </radialGradient>
 
             {/* Soft warm glow filter for lit farmhouse windows */}
             <filter id="windowWarmGlow" x="-65%" y="-65%" width="230%" height="230%">
-              <feGaussianBlur stdDeviation="4.2" result="blur" />
+              <feGaussianBlur stdDeviation="4.8" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -130,7 +130,16 @@ export default function HorizonForeground({ pointerRef, quality }) {
 
             {/* Stronger warm halo for porch spill & hearth light */}
             <filter id="softHalo" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="6.5" />
+              <feGaussianBlur stdDeviation="7.5" />
+            </filter>
+
+            {/* Soft golden optical light-wrap glow along strongly backlit edges */}
+            <filter id="backlightHalo" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="2.6" result="wrap" />
+              <feMerge>
+                <feMergeNode in="wrap" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
             </filter>
 
             {/* Deep recessed porch & eave ambient occlusion */}
@@ -381,12 +390,21 @@ export default function HorizonForeground({ pointerRef, quality }) {
               {/* Left gable eave shadow fascia */}
               <polygon points="1,129 169,129 169,134 3,134" fill="#090402" />
 
-              {/* Warm Gargantua backlight rim hugging the roof ridge & left slope edge */}
+              {/* Warm Gargantua optical backlight rim hugging the roof ridge & left slope edge */}
               <polyline
                 points="1,129 72,44 232,37"
                 fill="none"
                 stroke="url(#rimGold)"
-                strokeWidth="1.65"
+                strokeWidth="2.35"
+                strokeLinejoin="round"
+                filter="url(#backlightHalo)"
+              />
+              <polyline
+                points="1,129 72,44 232,37"
+                fill="none"
+                stroke="#fff0c8"
+                strokeOpacity="0.62"
+                strokeWidth="0.9"
                 strokeLinejoin="round"
               />
               <line
@@ -394,9 +412,9 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 y1="37"
                 x2="306"
                 y2="128"
-                stroke="#b8723a"
-                strokeOpacity="0.34"
-                strokeWidth="1.1"
+                stroke="#d6782a"
+                strokeOpacity="0.46"
+                strokeWidth="1.2"
               />
 
               {/* === TWO ROOF DORMERS (BUHARDILLAS) ON LEFT ROOF SLOPE === */}
@@ -409,7 +427,7 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
                 <polygon points="14,2 33,17 44,26 26,12" fill="#0f0603" />
                 {/* Warm backlit dormer roof rim */}
-                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f5c484" strokeOpacity="0.68" strokeWidth="1.15" />
+                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#ffcf78" strokeOpacity="0.88" strokeWidth="1.55" filter="url(#backlightHalo)" />
                 {/* Bright glowing dormer window */}
                 <g className="house-window-glow" filter="url(#windowWarmGlow)">
                   <rect x="9" y="16" width="10" height="14.5" rx="0.7" fill="url(#windowCream)" />
@@ -423,7 +441,7 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 <polygon points="28,16 40,26 40,36 28,36" fill="#0c0503" />
                 <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
                 <polygon points="14,2 33,17 44,26 26,12" fill="#0f0603" />
-                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f0be7c" strokeOpacity="0.62" strokeWidth="1.15" />
+                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#ffc668" strokeOpacity="0.82" strokeWidth="1.45" filter="url(#backlightHalo)" />
                 <g className="house-window-glow" filter="url(#windowWarmGlow)">
                   <rect x="9" y="16" width="10" height="14.5" rx="0.7" fill="url(#windowCream)" />
                 </g>
@@ -486,13 +504,23 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 <circle cx="123" cy="41.5" r="2.3" fill="#d99d5e" opacity="0.42" />
               </g>
 
-              {/* Delicate golden Gargantua contraluz rim tracing hood, windshield, cab roof & bed */}
+              {/* Delicate golden Gargantua contraluz rim with optical light-wrap tracing hood, windshield, cab roof & bed */}
               <path
                 d="M 10 19.6 L 53 18.2 L 67 4.2 C 69.2 2.2 72.2 1.8 76.5 1.8 L 96.5 1.8 C 99.5 1.8 101.4 3.4 101.8 6.4 L 102.5 19.2 L 149 19.4"
                 fill="none"
-                stroke="#ffe0b2"
-                strokeOpacity="0.62"
-                strokeWidth="1.25"
+                stroke="#ffcf78"
+                strokeOpacity="0.88"
+                strokeWidth="2.0"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter="url(#backlightHalo)"
+              />
+              <path
+                d="M 10 19.6 L 53 18.2 L 67 4.2 C 69.2 2.2 72.2 1.8 76.5 1.8 L 96.5 1.8 C 99.5 1.8 101.4 3.4 101.8 6.4 L 102.5 19.2 L 149 19.4"
+                fill="none"
+                stroke="#fff4d2"
+                strokeOpacity="0.72"
+                strokeWidth="0.85"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -500,16 +528,16 @@ export default function HorizonForeground({ pointerRef, quality }) {
               <path
                 d="M 14.5 34.5 C 17 28 23 25.6 30 25.6 C 37 25.6 43 28 45.5 34.5"
                 fill="none"
-                stroke="#f5c686"
-                strokeOpacity="0.48"
-                strokeWidth="1.0"
+                stroke="#ffc668"
+                strokeOpacity="0.72"
+                strokeWidth="1.25"
               />
               <path
                 d="M 107.5 34.5 C 110 28 116 25.6 123 25.6 C 130 25.6 136 28 138.5 34.5"
                 fill="none"
-                stroke="#f5c686"
-                strokeOpacity="0.48"
-                strokeWidth="1.0"
+                stroke="#ffc668"
+                strokeOpacity="0.72"
+                strokeWidth="1.25"
               />
             </g>
           </g>

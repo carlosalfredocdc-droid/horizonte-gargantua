@@ -96,9 +96,9 @@ export const spaceBackdropFragmentShader = /* glsl */ `
     float cloudWisp = fbm(vec3(dir.x * 5.2 + uTime * 0.006, dir.y * 14.0, dir.z * 3.0));
     float wisps = smoothstep(0.38, 0.82, cloudWisp) * horizonBand * 0.35;
 
-    col += vec3(.019,.024,.018) + vec3(.018,.013,.011)*cloudA;
-    col += mix(uHorizonWarm, vec3(.26,.154,.109), .68) * horizonBand * (0.18 + 0.20 * centerGlow + wisps*.62);
-    col += uHorizonGold * lowHaze * (.056 + .152 * centerGlow);
+    col += vec3(.024,.018,.012) + vec3(.026,.015,.009)*cloudA;
+    col += mix(uHorizonWarm, vec3(.42,.19,.065), .52) * horizonBand * (0.22 + 0.28 * centerGlow + wisps*.68);
+    col += uHorizonGold * lowHaze * (.088 + .198 * centerGlow);
 
     float dither = (ditherHash(gl_FragCoord.xy) - 0.5) / 255.0;
     col += vec3(dither);

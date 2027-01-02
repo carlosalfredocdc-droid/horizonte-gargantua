@@ -3,23 +3,23 @@ import { getHorizonMetrics, getStructureScreenBounds } from './horizonLayout';
 
 // Precomputed batched palettes (zero per-frame string allocations -> smooth 60-120 FPS at ~3,800 blades)
 const STEM_PALETTE = [
-  '#070403',
-  '#0d0704',
-  '#150b06',
-  '#1f1008',
-  '#2b160a',
-  '#381d0d',
-  '#472611',
-  '#593015',
+  '#080402',
+  '#100703',
+  '#1a0c05',
+  '#261207',
+  '#361909',
+  '#47210b',
+  '#592b0e',
+  '#6e3612',
 ];
 
 const TIP_PALETTE = [
-  'rgba(165, 92, 34, 0.42)',
-  'rgba(196, 114, 44, 0.54)',
-  'rgba(222, 140, 58, 0.66)',
-  'rgba(242, 172, 82, 0.76)',
-  'rgba(255, 204, 118, 0.84)',
-  'rgba(255, 228, 164, 0.90)',
+  'rgba(196, 98, 28, 0.48)',
+  'rgba(222, 122, 36, 0.60)',
+  'rgba(242, 148, 46, 0.72)',
+  'rgba(255, 178, 66, 0.82)',
+  'rgba(255, 208, 102, 0.88)',
+  'rgba(255, 232, 148, 0.94)',
 ];
 
 // Soft smoothstep helper for shadow penumbras

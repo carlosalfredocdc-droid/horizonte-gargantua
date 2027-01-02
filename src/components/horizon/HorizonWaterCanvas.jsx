@@ -133,15 +133,15 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float horizonBoost = exp(-elev * 4.4);
     float midSkyBoost  = exp(-elev * 1.9);
 
-    vec3 deepTwilight = vec3(0.018, 0.012, 0.014);
-    vec3 bronzeHaze   = vec3(0.54, 0.24, 0.085);
-    vec3 honeyGold    = vec3(1.52, 0.88, 0.36);
-    vec3 ivoryCore    = vec3(2.95, 2.30, 1.48);
+    vec3 deepTwilight = vec3(0.022, 0.011, 0.008);
+    vec3 bronzeHaze   = vec3(0.72, 0.27, 0.068);
+    vec3 honeyGold    = vec3(1.88, 0.96, 0.30);
+    vec3 ivoryCore    = vec3(3.25, 2.26, 1.18);
 
     vec3 sky = deepTwilight;
-    sky += bronzeHaze * (0.28 + 0.72 * beamWide + 0.45 * rightArch) * (0.35 + 0.65 * midSkyBoost);
-    sky += honeyGold * (0.72 * archWash + 0.42 * beamWide + 0.26 * rightArch) * (0.28 + 0.72 * horizonBoost);
-    sky += ivoryCore * (0.95 * beamCore + 0.32 * archWash) * (0.22 + 0.78 * pow(max(horizonBoost, 0.0001), 1.25));
+    sky += bronzeHaze * (0.32 + 0.78 * beamWide + 0.48 * rightArch) * (0.38 + 0.62 * midSkyBoost);
+    sky += honeyGold * (0.78 * archWash + 0.46 * beamWide + 0.28 * rightArch) * (0.30 + 0.70 * horizonBoost);
+    sky += ivoryCore * (1.02 * beamCore + 0.36 * archWash) * (0.24 + 0.76 * pow(max(horizonBoost, 0.0001), 1.25));
 
     // Modulate gently by event horizon shadow dip above the lower bright rim
     sky *= 1.0 - 0.34 * coreShadow * smoothstep(0.04, 0.24, elev);
@@ -164,13 +164,13 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
       float hDist = (vUv.x - lightCenter) / 0.52;
       float hGlow = exp(-hDist * hDist * 1.35);
 
-      float vFade = exp(-pow(max(above / 0.055, 0.0001), 1.38));
-      float thinRim = exp(-above / 0.010);
+      float vFade = exp(-pow(max(above / 0.062, 0.0001), 1.32));
+      float thinRim = exp(-above / 0.011);
 
-      vec3 hazeCol = mix(vec3(0.45, 0.21, 0.075), vec3(1.18, 0.84, 0.46), hGlow);
-      hazeCol += vec3(0.65, 0.48, 0.24) * thinRim * (0.35 + 0.65 * hGlow);
+      vec3 hazeCol = mix(vec3(0.62, 0.24, 0.06), vec3(1.48, 0.90, 0.38), hGlow);
+      hazeCol += vec3(0.88, 0.56, 0.22) * thinRim * (0.38 + 0.62 * hGlow);
 
-      float alpha = clamp((vFade * (0.14 + 0.34 * hGlow) + thinRim * (0.18 + 0.26 * hGlow)), 0.0, 0.82);
+      float alpha = clamp((vFade * (0.16 + 0.38 * hGlow) + thinRim * (0.20 + 0.28 * hGlow)), 0.0, 0.85);
       gl_FragColor = vec4(acesFilmic(hazeCol), alpha);
       return;
     }
@@ -222,28 +222,28 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     vec3 H2 = normalize(L2 + V);
     float ndh2 = max(dot(N, H2), 0.0001);
 
-    float specBroad   = pow(ndh2, 10.0) * 0.55;
-    float specSilky   = pow(ndh1, 34.0) * 1.15;
-    float specGlitter = pow(ndh1, 135.0) * 2.85 * smoothstep(0.03, 0.32, vFrac);
+    float specBroad   = pow(ndh2, 10.0) * 0.64;
+    float specSilky   = pow(ndh1, 34.0) * 1.28;
+    float specGlitter = pow(ndh1, 135.0) * 3.10 * smoothstep(0.03, 0.32, vFrac);
 
     // Horizontal attenuation so glitter concentrates under Gargantua's bright luminous path
     float dPath = (vUv.x - sunX) / 0.44;
     float pathMask = exp(-dPath * dPath);
     vec3 specular =
-      vec3(1.55, 0.94, 0.42) * specBroad * (0.35 + 0.65 * pathMask) +
-      vec3(2.40, 1.72, 0.92) * specSilky * (0.28 + 0.72 * pathMask) +
-      vec3(3.60, 3.05, 2.15) * specGlitter * (0.25 + 0.75 * pathMask);
+      vec3(1.85, 0.96, 0.32) * specBroad * (0.35 + 0.65 * pathMask) +
+      vec3(2.75, 1.74, 0.72) * specSilky * (0.28 + 0.72 * pathMask) +
+      vec3(3.95, 2.98, 1.65) * specGlitter * (0.25 + 0.75 * pathMask);
 
     // Deep water body absorption (warm obsidian-espresso with subtle scattered amber under the bright arch)
     vec3 deepBody = mix(
-      vec3(0.012, 0.007, 0.005),
-      vec3(0.095, 0.044, 0.016),
+      vec3(0.015, 0.007, 0.004),
+      vec3(0.125, 0.050, 0.014),
       pathMask * (0.45 + 0.55 * (1.0 - vFrac))
     );
 
     // Slight crest subsurface amber translucency where thin wave ridges face the backlight
     float crestSSS = smoothstep(0.18, 0.85, hC) * pathMask * (1.0 - vFrac * 0.35);
-    deepBody += vec3(0.18, 0.075, 0.022) * crestSSS;
+    deepBody += vec3(0.24, 0.088, 0.020) * crestSSS;
 
     vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel * 1.04, 0.0, 0.98)) + specular;
 
@@ -267,17 +267,17 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
                        * (1.0 - smoothstep(uHouseLights.y - 0.006, uHouseLights.y + 0.008, rxObj));
     // Break porch reflection into subtle vertical window columns
     float winCols = 0.52 + 0.48 * sin((rxObj - uHouseLights.x) / max(0.001, uHouseLights.y - uHouseLights.x) * 31.4);
-    waterCol += vec3(1.15, 0.68, 0.24) * porchWinMask * winCols * winFade * 0.42;
+    waterCol += vec3(1.42, 0.76, 0.22) * porchWinMask * winCols * winFade * 0.52;
 
     // Signature warm crimson-amber right doorway reflection shimmering in the dark right water
     float dRed = (rxObj - uHouseLights.z) / 0.016;
     float redMask = exp(-dRed * dRed);
-    waterCol += vec3(1.35, 0.28, 0.07) * redMask * winFade * 0.56;
+    waterCol += vec3(1.58, 0.30, 0.06) * redMask * winFade * 0.66;
 
     // Right bright window reflection
     float dRWin = (rxObj - uHouseLights.w) / 0.012;
     float rWinMask = exp(-dRWin * dRWin);
-    waterCol += vec3(1.25, 0.78, 0.30) * rWinMask * winFade * 0.44;
+    waterCol += vec3(1.50, 0.84, 0.26) * rWinMask * winFade * 0.54;
 
     // 4c. Pickup truck subtle silhouette reflection on the wet shoreline strip
     float truckMask = smoothstep(uTruckX.x - 0.006, uTruckX.x + 0.008, rxObj)
@@ -292,15 +292,15 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     // --- 5. HORIZON ATMOSPHERIC PERSPECTIVE & SHORELINE WET-EDGE SPECULAR ---
     // Silky golden atmospheric scattering right at the far waterline
     float horizonMist = exp(-vFrac * 18.0);
-    vec3 mistTint = mix(vec3(0.42, 0.20, 0.075), vec3(1.85, 1.38, 0.82), pathMask);
-    waterCol = mix(waterCol, mistTint, horizonMist * 0.58);
+    vec3 mistTint = mix(vec3(0.58, 0.22, 0.055), vec3(2.15, 1.42, 0.64), pathMask);
+    waterCol = mix(waterCol, mistTint, horizonMist * 0.62);
 
     // Subtle thin bright backlit water-rim & wet shore glint right before the grass edge
-    float shoreNorm = (yTop - (uShoreY - 0.002)) / 0.0075;
+    float shoreNorm = (yTop - (uShoreY - 0.002)) / 0.0085;
     float wetRim = exp(-shoreNorm * shoreNorm);
     float dShoreL = (vUv.x - 0.44) / 0.40;
-    float shoreLight = (0.30 + 0.70 * exp(-dShoreL * dShoreL)) * (1.0 - houseMask * 0.65);
-    waterCol += vec3(1.65, 1.12, 0.55) * wetRim * shoreLight * (0.45 + 0.55 * smoothstep(-0.15, 0.45, hC));
+    float shoreLight = (0.32 + 0.68 * exp(-dShoreL * dShoreL)) * (1.0 - houseMask * 0.62);
+    waterCol += vec3(1.98, 1.24, 0.46) * wetRim * shoreLight * (0.48 + 0.52 * smoothstep(-0.15, 0.45, hC));
 
     // Smooth dark earth transition directly beneath the shoreline (behind grass roots)
     float belowShore = smoothstep(uShoreY - 0.001, uShoreY + 0.012, yTop);

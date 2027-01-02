@@ -473,12 +473,12 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
       0.0012 * exp(-sqrBH((bCrit - b) / 0.45)),
       horizonMask
     );
-    vec3 veilTint = mix(vec3(0.05, 0.08, 0.16), uColorGold, 0.24);
+    vec3 veilTint = mix(vec3(0.09, 0.05, 0.025), uColorGold, 0.42);
     accumColor += veilTint * shadowVeil * (0.40 + 0.60 * transmittance);
 
     // Keep warm equatorial glare strictly outside the pitch-black event horizon shadow
-    float equatorHaze = exp(-closestAnyY * 0.85) * coreProximity * 0.072 * (0.04 + 0.96 * outsideShadow);
-    accumColor += mix(uColorAmber, uColorGold, 0.56) * equatorHaze * (0.32 + 0.68 * transmittance);
+    float equatorHaze = exp(-closestAnyY * 0.85) * coreProximity * 0.092 * (0.04 + 0.96 * outsideShadow);
+    accumColor += mix(uColorAmber, uColorGold, 0.58) * equatorHaze * (0.32 + 0.68 * transmittance);
 
     // Forward scattering in the ionized atmosphere above the disk.
     // Use the projected disk axes, not a fixed screen-space line.
@@ -490,10 +490,10 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
     float arch = exp(-sqrBH((delta-.42)/.86));
     float penumbra = exp(-abs(delta)*3.3);
     float approach = smoothstep(-.72,.92,leftSide);
-    vec3 ivory = vec3(1.0,.825,.756);
-    vec3 dusk = vec3(.70,.54,.47);
-    accumColor += ivory*arch*(.082+.19*approach) + vec3(.97,.89,.88)*penumbra*.139;
-    accumColor += dusk*.077*exp(-sqrBH((delta-.78)/2.25))*
+    vec3 ivory = vec3(1.0,.74,.44);
+    vec3 dusk = vec3(.84,.48,.24);
+    accumColor += ivory*arch*(.096+.21*approach) + vec3(1.0,.81,.52)*penumbra*.155;
+    accumColor += dusk*.092*exp(-sqrBH((delta-.78)/2.25))*
                     (.46+.54*approach)*(1.0-.58*horizonMask);
 
     // The near edge picks up elongated plumes while the far arc stays soft.
@@ -517,14 +517,14 @@ export const blackHoleGeodesicFragmentShader = /* glsl */ `
       float width = .116+.026*abs(x);
       float streak = exp(-sqrBH((h+(cloud-.5)*.046)/width));
       float tail = smoothstep(-7.3,-2.7,x);
-      vec3 tone = mix(vec3(.69,.286,.127),ivory,tail);
+      vec3 tone = mix(vec3(.84,.34,.09),ivory,tail);
       float scatter = (.22+contact*1.45)*(.31+smoke*.69);
       float core = .19*exp(-sqrBH(h/.38)) + .62*streak;
       float edgeScale = smoothstep(-5.6,-1.45,x);
       accumColor += tone*envelope*(scatter*(.21+streak*1.85)+.06*smoke);
       accumColor += ivory*core*edgeScale*envelope*(.68+.6*smoke);
       accumColor += ivory*.16*edgeScale*envelope;
-      accumColor += vec3(.53,.245,.115)*tail*contact*smoke*.41*exp(-sqrBH((h+.38)/.47));
+      accumColor += vec3(.72,.28,.08)*tail*contact*smoke*.44*exp(-sqrBH((h+.38)/.47));
     }
 
     // Premultiplied Alpha Compositing

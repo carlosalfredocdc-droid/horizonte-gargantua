@@ -10,8 +10,8 @@ export const UNIVERSE_COLORS = {
   spaceDeepBlue: '#0b142c',
   spaceGalacticBand: '#1a274d',
   spaceVioletTint: '#2f1e54',
-  horizonGlowWarm: '#9e5c32',
-  horizonGlowGold: '#f2ba7e',
+  horizonGlowWarm: '#bf6120',
+  horizonGlowGold: '#ffbe66',
 
   // Subtle high-altitude violet/indigo atmospheric nebulae
   nebulaVioletDeep: '#472580',
@@ -19,12 +19,12 @@ export const UNIVERSE_COLORS = {
   nebulaIndigo: '#1f3272',
   nebulaCyanWhisper: '#275c88',
 
-  // Gargantua (Interstellar 70mm film) palette
-  blackHoleCore: '#fffdf7',
-  blackHoleGold: '#f6d2a4',
-  blackHoleAmber: '#d9843e',
-  blackHoleBronze: '#6e3216',
-  blackHoleVioletEdge: '#26110b',
+  // Gargantua (Interstellar warm golden-amber 70mm film) palette
+  blackHoleCore: '#fff3d4',
+  blackHoleGold: '#ffbc63',
+  blackHoleAmber: '#e67822',
+  blackHoleBronze: '#8a350c',
+  blackHoleVioletEdge: '#331407',
 };
 
 export const BLACK_HOLE_CONFIG = {
