@@ -9,9 +9,6 @@ import { Effect } from 'postprocessing';
 import { POSTPROCESSING_CONFIG } from '../../config/universeConfig';
 
 const cinemaOutputFragment = /* glsl */ `
-  // Exact soft ACES-like highlight roll-off + gamma compensation matching Stage 2's
-  // calibrated raw shader colors so EffectPass's final colorspace_fragment never lifts
-  // obsidian blacks or desaturates Solis/Caelum into pastel tones.
   vec3 acesSoft(vec3 x) {
     const float a = 2.51;
     const float b = 0.03;
@@ -25,7 +22,9 @@ const cinemaOutputFragment = /* glsl */ `
     vec3 mapped = acesSoft(max(inputColor.rgb, vec3(0.0)) * 1.12);
     // Cancel EffectPass's automatic linear->sRGB lift so shadows stay velvety obsidian
     // and desktop HDR Bloom matches mobile's calibrated color palette.
-    vec3 gammaMatched = pow(mapped, vec3(2.2));
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+    mapped = max(vec3(0.),mapped + noise / 255.);
+    vec3 gammaMatched = mix(mapped/12.92,pow((mapped+.055)/1.055,vec3(2.4)),step(.04045,mapped));
     outputColor = vec4(gammaMatched, inputColor.a);
   }
 `;
@@ -36,12 +35,7 @@ class CinemaOutputEffectImpl extends Effect {
   }
 }
 
-/**
- * Selective 70mm IMAX-style post-processing stack (high tier only).
- * - Half-float HDR mipmap Bloom catches only incandescent photon ring, ISCO arch & boiling star ridges.
- * - Subtle optical vignette frames the binary system & Gargantua.
- * - CinemaOutputEffect rolls off HDR peaks cleanly while keeping pure obsidian blacks & rich hues.
- */
+/** HDR highlights, mipmap bloom, vignette and a single display transform. */
 export default function PostProcessing({ enabled }) {
   const cinemaEffect = useMemo(() => new CinemaOutputEffectImpl(), []);
 
@@ -55,10 +49,12 @@ export default function PostProcessing({ enabled }) {
 
   return (
     <EffectComposer
+      depthBuffer={false}
       multisampling={0}
       frameBufferType={THREE.HalfFloatType}
     >
       <Bloom
+        levels={6}
         mipmapBlur
         luminanceThreshold={POSTPROCESSING_CONFIG.bloomThreshold}
         luminanceSmoothing={POSTPROCESSING_CONFIG.bloomSmoothing}

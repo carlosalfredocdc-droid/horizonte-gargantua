@@ -6,15 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test",
+    "standalone": "node scripts/standalone.js"
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.4",
-    "gsap": "^3.15.1",
     "postprocessing": "^6.39.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

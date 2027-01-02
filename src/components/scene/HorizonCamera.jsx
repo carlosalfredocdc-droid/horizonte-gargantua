@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA_CONFIG } from '../../config/universeConfig';
@@ -16,7 +16,7 @@ export default function HorizonCamera({ quality, pointerRef }) {
       ? CAMERA_CONFIG.mobile
       : CAMERA_CONFIG.desktop;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     camera.fov = preset.fov;
     camera.position.set(...preset.basePosition);
     camera.lookAt(...preset.lookAt);
@@ -36,7 +36,7 @@ export default function HorizonCamera({ quality, pointerRef }) {
     const desiredY = preset.basePosition[1] - py * preset.parallaxY + breatheY;
     const desiredZ = preset.basePosition[2];
 
-    const lerpAmt = Math.min(1, dt * 2.8);
+    const lerpAmt = 1 - Math.exp(-dt * 2.8);
     camera.position.x += (desiredX - camera.position.x) * lerpAmt;
     camera.position.y += (desiredY - camera.position.y) * lerpAmt;
     camera.position.z += (desiredZ - camera.position.z) * lerpAmt;

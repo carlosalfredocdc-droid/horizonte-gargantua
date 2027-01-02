@@ -1,92 +1,59 @@
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef, useEffect } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BLACK_HOLE_CONFIG, UNIVERSE_COLORS } from '../../config/universeConfig';
+import { BLACK_HOLE_CONFIG as config } from '../../config/universeConfig';
+import { lensMap, gasMap } from '../../physics/textures';
 import {
   blackHoleGeodesicVertexShader,
   blackHoleGeodesicFragmentShader,
 } from '../../shaders/blackHoleGeodesic';
 
-/**
- * Giant real-time 3D Schwarzschild Geodesic Gargantua 2.0 rising over the Earth horizon.
- */
-export default function BlackHole({ quality }) {
+export default function BlackHole({ quality, hdr }) {
   const meshRef = useRef(null);
   const matRef = useRef(null);
-  const invMatrix = useMemo(() => new THREE.Matrix4(), []);
+  const gl = useThree(s => s.gl);
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 },
+    uScale: { value: config.scale },
+    uDiskInner: { value: config.diskInnerRs },
+    uDiskOuter: { value: config.diskOuterRs },
+    uCoordinateTime: { value: 0 },
+    uInvModelMatrix: { value: new THREE.Matrix4() },
+    uRays: { value: lensMap(gl.extensions.has('OES_texture_float_linear')) },
+    uNoise: { value: gasMap() },
+  }), [gl]);
+  useEffect(() => () => {
+    uniforms.uRays.value.dispose();
+    uniforms.uNoise.value.dispose();
+  }, [uniforms]);
 
-  const uniforms = useMemo(
-    () => ({
-      uTime: { value: 0 },
-      uScale: { value: BLACK_HOLE_CONFIG.scale },
-      uDiskInner: { value: BLACK_HOLE_CONFIG.diskInnerRs },
-      uDiskOuter: { value: BLACK_HOLE_CONFIG.diskOuterRs },
-      uDiskHeight: { value: BLACK_HOLE_CONFIG.diskHeightRs },
-      uSpinSpeed: { value: BLACK_HOLE_CONFIG.spinSpeed },
-      uMaxSteps: { value: quality.blackHoleSteps },
-      uDetailTier: { value: quality.tier === 'high' ? 1.0 : 0.0 },
-      uModelMatrix: { value: new THREE.Matrix4() },
-      uInvModelMatrix: { value: new THREE.Matrix4() },
-      uColorCore: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleCore) },
-      uColorGold: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleGold) },
-      uColorAmber: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleAmber) },
-      uColorBronze: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleBronze) },
-      uColorViolet: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleVioletEdge) },
-      uSpaceVoid: { value: new THREE.Color(UNIVERSE_COLORS.spaceVoid) },
-      uSpaceGalactic: { value: new THREE.Color(UNIVERSE_COLORS.spaceGalacticBand) },
-      uSpaceViolet: { value: new THREE.Color(UNIVERSE_COLORS.spaceVioletTint) },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
+  useFrame(({ camera }, delta) => {
     const mesh = meshRef.current;
     const mat = matRef.current;
     if (!mesh || !mat) return;
-
-    mat.uniforms.uTime.value += dt;
-    mat.uniforms.uMaxSteps.value = quality.blackHoleSteps;
-    mat.uniforms.uDetailTier.value = quality.tier === 'high' ? 1.0 : 0.0;
-
-    // Imperceptible majestic precession in the sky
-    const t = state.clock.elapsedTime;
-    mesh.rotation.x = BLACK_HOLE_CONFIG.rotation[0] + Math.sin(t * 0.09) * 0.012;
-    mesh.rotation.z = BLACK_HOLE_CONFIG.rotation[2] + Math.cos(t * 0.07) * 0.010;
-
+    if (!quality.prefersReducedMotion) {
+      const dt = Math.min(delta, .08);
+      // Convert each increment of observer proper time only once. Re-scaling the
+      // whole elapsed time as the camera moves would cause discontinuous orbits.
+      const radius = camera.position.distanceTo(mesh.position) / config.scale;
+      mat.uniforms.uTime.value += dt;
+      mat.uniforms.uCoordinateTime.value += dt * config.timeScale / Math.sqrt(1 - 1 / radius);
+    }
+    const t = mat.uniforms.uTime.value;
+    mesh.rotation.x = config.rotation[0] + Math.sin(t * .09) * .012;
+    mesh.rotation.z = config.rotation[2] + Math.cos(t * .07) * .010;
     mesh.updateMatrixWorld();
-    mat.uniforms.uModelMatrix.value.copy(mesh.matrixWorld);
-    invMatrix.copy(mesh.matrixWorld).invert();
-    mat.uniforms.uInvModelMatrix.value.copy(invMatrix);
+    mat.uniforms.uInvModelMatrix.value.copy(mesh.matrixWorld).invert();
   });
 
-  const boundingRadius = BLACK_HOLE_CONFIG.diskOuterRs * BLACK_HOLE_CONFIG.scale * 1.22;
-
   return (
-    <mesh
-      ref={meshRef}
-      name="gargantua-black-hole"
-      position={BLACK_HOLE_CONFIG.position}
-      rotation={BLACK_HOLE_CONFIG.rotation}
-      renderOrder={0}
-      frustumCulled={false}
-    >
-      <sphereGeometry args={[boundingRadius, 40, 32]} />
-      <shaderMaterial
-        ref={matRef}
-        vertexShader={blackHoleGeodesicVertexShader}
-        fragmentShader={blackHoleGeodesicFragmentShader}
-        uniforms={uniforms}
-        side={THREE.BackSide}
-        transparent
-        depthWrite={false}
-        depthTest
-        blending={THREE.CustomBlending}
-        blendEquation={THREE.AddEquation}
-        blendSrc={THREE.OneFactor}
-        blendDst={THREE.OneMinusSrcAlphaFactor}
-      />
+    <mesh ref={meshRef} name="gargantua-black-hole" position={config.position}
+      rotation={config.rotation} frustumCulled={false}>
+      <sphereGeometry args={[config.diskOuterRs * config.scale * 1.22, 40, 32]} />
+      <shaderMaterial key={String(hdr)}
+        defines={hdr ? { HDR_PASS: 1 } : {}} ref={matRef} vertexShader={blackHoleGeodesicVertexShader}
+        fragmentShader={blackHoleGeodesicFragmentShader} uniforms={uniforms}
+        side={THREE.BackSide} depthWrite={false} depthTest={false} />
     </mesh>
   );
 }

@@ -277,17 +277,26 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.25 : 1.65);
+      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.6 : 1.65);
       canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
+      const top = Math.floor(height * 0.60);
+      const slice = height - top;
+      canvas.style.top = top + 'px';
+      canvas.height = Math.max(1, Math.ceil(slice * dpr));
       canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.style.height = `${slice}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
       buildEcosystem();
+      if (reducedMotion) rafId = requestAnimationFrame(draw);
     };
 
-    resize();
-    window.addEventListener('resize', resize);
+    // Avoid synchronously rebuilding the soil at every intermediate window size.
+    let timer;
+    const deferResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resize, 110);
+    };
+    window.addEventListener('resize', deferResize);
 
     let rafId = 0;
     const startTime = performance.now();
@@ -504,8 +513,8 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
             ctx.beginPath();
             ctx.moveTo(wx, wy);
             ctx.quadraticCurveTo(wx + sway * 5, wy - w.size * 0.55, topX, topY);
-            const midX = (wx + topX) * 0.52;
-            const midY = (wy + topY) * 0.52;
+            const midX = wx * .48 + topX * .52;
+            const midY = wy * .48 + topY * .52;
             ctx.moveTo(midX, midY);
             ctx.lineTo(midX - w.size * 0.35 + sway * 5, midY - w.size * 0.32);
             ctx.moveTo(midX, midY + 1.5);
@@ -516,7 +525,11 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
               ctx.fillStyle = `rgba(255, 214, 118, ${(Math.min(0.82, lit * 0.95)).toFixed(3)})`;
               ctx.beginPath();
               ctx.arc(topX, topY, 1.15, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
               ctx.arc(midX - w.size * 0.35 + sway * 5, midY - w.size * 0.32, 0.95, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
               ctx.arc(midX + w.size * 0.36 + sway * 5, midY - w.size * 0.26, 0.95, 0, Math.PI * 2);
               ctx.fill();
             }
@@ -799,11 +812,13 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
       }
     };
 
-    rafId = requestAnimationFrame(draw);
+    resize();
+    if (!reducedMotion) rafId = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      clearTimeout(timer);
+      window.removeEventListener('resize', deferResize);
     };
   }, [pointerRef, quality.isPortrait, quality.prefersReducedMotion, quality.tier]);
 

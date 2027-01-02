@@ -10,11 +10,15 @@ import HorizonForeground from './components/horizon/HorizonForeground';
  */
 export default function App() {
   const quality = useDeviceQuality();
-  const shellRef = useRef(null);
+
   const pointerRef = useRef({ x: 0, y: 0 });
   const targetPointerRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
+    if (quality.prefersReducedMotion) {
+      pointerRef.current.x = pointerRef.current.y = 0;
+      return;
+    }
     const handlePointerMove = (e) => {
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = (e.clientY / window.innerHeight) * 2 - 1;
@@ -31,16 +35,14 @@ export default function App() {
     window.addEventListener('pointerleave', handlePointerLeave);
 
     let rafId = 0;
-    const tick = () => {
+    let last = performance.now();
+    const tick = (now) => {
+      const amount = 1 - Math.exp(-.0034 * Math.max(0, Math.min(50, now-last)));
+      last = now;
       const p = pointerRef.current;
       const t = targetPointerRef.current;
-      p.x += (t.x - p.x) * 0.055;
-      p.y += (t.y - p.y) * 0.055;
-
-      if (shellRef.current) {
-        shellRef.current.style.setProperty('--px', p.x.toFixed(4));
-        shellRef.current.style.setProperty('--py', p.y.toFixed(4));
-      }
+      p.x += (t.x - p.x) * amount;
+      p.y += (t.y - p.y) * amount;
 
       rafId = requestAnimationFrame(tick);
     };
@@ -51,11 +53,11 @@ export default function App() {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerleave', handlePointerLeave);
     };
-  }, []);
+  }, [quality.prefersReducedMotion]);
 
   return (
-    <main ref={shellRef} className="horizon-shell">
-      <HorizonScene pointerRef={pointerRef} />
+    <main className="horizon-shell">
+      <HorizonScene quality={quality} pointerRef={pointerRef} />
       <HorizonForeground pointerRef={pointerRef} quality={quality} />
     </main>
   );

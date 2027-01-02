@@ -7,7 +7,7 @@ import HorizonGrassCanvas from './HorizonGrassCanvas';
  * Multi-plane cinematic lakeside prairie environment ("a contraluz de Gargantua").
  *
  * Three distinct depth planes:
- *  1. Background: Untouched Gargantua sky + 3D raymarched water plane (HorizonWaterCanvas)
+ *  1. Background: Untouched Gargantua sky + wave reflections (HorizonWaterCanvas)
  *  2. Midground: High-DPI offscreen-baked 3/4 farmhouse (individual shingles, weathered clapboard,
  *     deep recessed lit windows), galvanized steel windmill (live angle-lit spinning blades),
  *     sculpted metallic pickup truck (translucent backlit cab glass), sunlit smoke & aerial haze
@@ -47,7 +47,7 @@ export default function HorizonForeground({ pointerRef, quality }) {
 
   return (
     <div className="horizon-stage" aria-hidden="true">
-      {/* === DEPTH LAYER 1: 3D RAYMARCHED WATER & HORIZON ATMOSPHERE (UNTOUCHED) === */}
+      {/* === DEPTH LAYER 1: LAKE REFLECTIONS & HORIZON ATMOSPHERE === */}
       <HorizonWaterCanvas pointerRef={pointerRef} quality={quality} />
 
       {/* === DEPTH LAYER 2: PROCEDURAL HIGH-DPI MIDGROUND (WINDMILL, FARMHOUSE, PICKUP) === */}

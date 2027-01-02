@@ -3,9 +3,11 @@ import { getHorizonMetrics, getStructureScreenBounds } from './horizonLayout';
 
 const WATER_VERTEX_SHADER = /* glsl */ `
   attribute vec2 aPos;
+  uniform vec2 uBand;
   varying vec2 vUv;
   void main() {
     vUv = aPos * 0.5 + 0.5;
+    vUv.y = uBand.x + vUv.y*uBand.y;
     gl_Position = vec4(aPos, 0.0, 1.0);
   }
 `;
@@ -21,7 +23,6 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform float uShoreY;        // Top-down [0..1]
   uniform vec2 uParallax;       // Smoothed pointer [-1..1]
   uniform float uIsPortrait;    // 1.0 on portrait, 0.0 on landscape
-  uniform float uDetailTier;    // 1.0 high, 0.0 mobile
 
   // Normalized [0..1] horizontal screen bounds of midground structures for real water reflections
   uniform vec2 uTruckX;         // (left, right)
@@ -29,9 +30,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform vec4 uHouseLights;    // (porchLeft, porchRight, redDoorCenter, rightWinCenter)
   uniform float uWindmillX;     // center X
 
-  const mat2 OCTAVE_M = mat2(1.62, 1.24, -1.24, 1.62);
   const float CAM_HEIGHT = 2.10;
-  const float MAX_WAVE_AMP = 0.24;
 
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -61,160 +60,70 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     return n;
   }
 
-  // Organic 2D intersecting wave cell: forms irregular 3D crests, ridges & troughs
-  // that naturally break apart laterally (never rigid parallel horizontal lines).
-  float seaOctave(vec2 uv, float choppy) {
-    uv += (vnoise(uv) * 2.0 - 1.0) * 0.78;
-    vec2 wv = 1.0 - abs(sin(uv));
-    vec2 swv = abs(cos(uv));
-    wv = mix(wv, swv, wv);
-    float cell = 1.0 - pow(max(wv.x * wv.y, 0.0001), 0.65);
-    return pow(max(cell, 0.0001), choppy);
+  // Two wind directions per octave, with the deep water dispersion relation
+  // ω² = g k. The vertical derivative is accumulated analytically. A second
+  // harmonic steepens the crests and keeps the troughs more rounded.
+  vec3 wavePair(vec2 p, float k, float amp, vec2 d, vec2 e, float t,
+                float phase, float footprint) {
+    vec2 freq = k*vec2(1.,1.267);
+    vec2 angle = vec2(dot(d,p),dot(e,p))*freq
+               - sqrt(9.81*freq)*t + vec2(phase,phase*5.3);
+    vec2 sn = sin(angle);
+    vec2 cs = cos(angle);
+    // Suppress unresolved ripples in the projected far field.
+    vec2 visibility = 1.-smoothstep(vec2(.65),vec2(3.4),freq*footprint*abs(vec2(d.y,e.y)));
+    vec2 weight = visibility * amp*vec2(1.,.67);
+    vec2 heights = weight*(sn + .16*(sn*sn-.5));
+    vec2 slope = weight*freq*cs*(1.+.32*sn);
+    return vec3(heights.x+heights.y, d*slope.x+e*slope.y);
   }
 
-  // Macro 3D wave geometry used during heightfield raymarching (4 cross-directional octaves)
-  float waterHeightGeo(vec2 p, float dist, float t) {
-    float freq = 0.24;
-    float amp = 0.135;
-    float choppy = 2.05;
-    vec2 uv = p;
-
-    // Smoothly calm swells toward the horizon so geometry never cuts off abruptly
-    float distCalm = 1.0 - 0.88 * smoothstep(26.0, 128.0, dist);
-    if (distCalm <= 0.001) return 0.0;
-    float h = 0.0;
-
-    // Independent propagation velocity & phase per octave (real wave dispersion!)
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      float spd = (0.42 + fi * 0.23) * t;
-      vec2 driftA = vec2(cos(fi * 1.9 + 0.4), sin(fi * 1.9 + 0.4)) * spd;
-      vec2 driftB = vec2(cos(fi * 2.4 + 2.3), sin(fi * 2.4 + 2.3)) * (spd * 0.82);
-
-      float d = seaOctave((uv + driftA) * freq, choppy);
-      d += seaOctave((uv - driftB) * freq * 1.12, choppy * 0.92);
-      h += (d - 0.92) * amp;
-
-      uv = OCTAVE_M * uv;
-      freq *= 1.88;
-      amp *= 0.38;
-      choppy = mix(choppy, 1.15, 0.24);
-    }
-
-    return h * distCalm;
+  vec3 swells(vec2 p, float t, float footprint) {
+    return wavePair(p,.60,.056,vec2(.439,.898),vec2(-.831,.556),t,1.73,footprint)
+         + wavePair(p,1.24,.027,vec2(-.3,-.954),vec2(.739,.674),t,4.76,footprint)
+         + wavePair(p,2.40,.014,vec2(-.66,.751),vec2(.564,-.826),t,2.95,footprint);
   }
 
-  // Full-spectrum high-detail surface height for 3D normals (macro swells + medium chop + capillary micro-ripples)
-  float waterHeightDetail(vec2 p, float dist, float t, float windGust) {
-    float freq = 0.24;
-    float amp = 0.135;
-    float choppy = 2.05;
-    vec2 uv = p;
-
-    float distCalm = 1.0 - 0.82 * smoothstep(28.0, 138.0, dist);
-    float h = 0.0;
-
-    for (int i = 0; i < 7; i++) {
-      float fi = float(i);
-      // Distance band-limiting prevents far-horizon shimmer/aliasing while keeping foreground ultra-rich
-      float octaveMask = 1.0;
-      if (i >= 4) {
-        octaveMask = exp(-dist * (0.018 + (fi - 3.0) * 0.022));
-        octaveMask *= mix(0.42, 1.25, windGust);
-        if (i == 6) {
-          octaveMask *= uDetailTier;
-        }
-      }
-
-      if (octaveMask > 0.012) {
-        float spd = (0.42 + fi * 0.25) * t;
-        vec2 driftA = vec2(cos(fi * 1.9 + 0.4), sin(fi * 1.9 + 0.4)) * spd;
-        vec2 driftB = vec2(cos(fi * 2.4 + 2.3), sin(fi * 2.4 + 2.3)) * (spd * 0.82);
-
-        float d = seaOctave((uv + driftA) * freq, choppy);
-        d += seaOctave((uv - driftB) * freq * 1.12, choppy * 0.92);
-        h += (d - 0.92) * amp * octaveMask;
-      }
-
-      uv = OCTAVE_M * uv;
-      freq *= 1.88;
-      amp *= 0.38;
-      choppy = mix(choppy, 1.15, 0.24);
-    }
-
-    // Fine wind-driven capillary micro-dimples on closer water for crisp liquid sparkle
-    float microFade = exp(-dist * 0.052) * (0.45 + 0.55 * uDetailTier) * mix(0.35, 1.15, windGust);
-    if (microFade > 0.015) {
-      float cap1 = vnoise(p * 3.8 + vec2(t * 0.62, t * 0.88)) - 0.5;
-      float cap2 = vnoise(p * 8.4 + vec2(-t * 0.95, t * 0.74)) - 0.5;
-      h += (cap1 * 0.0085 + cap2 * 0.0038) * microFade;
-    }
-
-    return h * distCalm;
-  }
-
-  // True 3D slab-bounded raymarching against the dynamic heightfield (crests physically rise & occlude troughs!)
+  // Iterate on the long wave height only. Small ripples affect the reflecting
+  // normal without causing distant sub-pixel geometry to pop in and out.
   float traceWaterSurface(vec3 ro, vec3 rd, float t) {
-    float negRdY = max(-rd.y, 0.0005);
-    float tFlat = min(CAM_HEIGHT / negRdY, 175.0);
-
-    // Taper slab height smoothly with distance instead of snapping at a hard threshold
-    float slabFade = 1.0 - smoothstep(45.0, 145.0, tFlat);
-    if (slabFade <= 0.001) {
-      return tFlat;
-    }
-
-    float localAmp = MAX_WAVE_AMP * slabFade;
-    float tTop = max(0.5, (CAM_HEIGHT - localAmp) / negRdY);
-    float tBot = min(175.0, (CAM_HEIGHT + localAmp) / negRdY);
-
-    float tPrev = tTop;
-    vec3 pPrev = ro + rd * tPrev;
-    float dPrev = pPrev.y - waterHeightGeo(pPrev.xz, tPrev, t);
-    if (dPrev <= 0.0) {
-      return tPrev;
-    }
-
-    const int STEPS = 11;
-    float dt = (tBot - tTop) / float(STEPS);
-    float tCurr = tTop;
-
-    for (int i = 1; i <= STEPS; i++) {
-      tCurr = tTop + dt * float(i);
-      vec3 p = ro + rd * tCurr;
-      float dCurr = p.y - waterHeightGeo(p.xz, tCurr, t);
-
-      if (dCurr <= 0.0) {
-        // 5-step binary refinement -> centimeter-accurate 3D crest/trough intersection
-        float a = tPrev;
-        float b = tCurr;
-        for (int j = 0; j < 5; j++) {
-          float m = 0.5 * (a + b);
-          vec3 pm = ro + rd * m;
-          float dm = pm.y - waterHeightGeo(pm.xz, m, t);
-          if (dm > 0.0) {
-            a = m;
-          } else {
-            b = m;
-          }
-        }
-        return 0.5 * (a + b);
+    float y = max(-rd.y,.001);
+    float dist = min(175.,ro.y/y);
+    float footprint = dist*dist/(uResolution.y*CAM_HEIGHT);
+    float weight = (1.-smoothstep(32.,94.,dist))/y;
+    if (weight > 0.) {
+      float base = dist;
+      for(int i=0; i<3; ++i){
+        float h = swells(ro.xz+dist*rd.xz,t,footprint).x;
+        dist = mix(dist,base-h*weight,.72);
       }
-
-      tPrev = tCurr;
-      dPrev = dCurr;
     }
-
-    return tFlat;
+    return dist;
   }
 
-  // Distance-adaptive 3D surface normal from the full multi-directional wave spectrum
   vec3 getWaterNormal(vec2 p, float dist, float t, float windGust, out float hCenter) {
-    float eps = 0.014 + dist * 0.0022;
-    hCenter = waterHeightDetail(p, dist, t, windGust);
-    float hx = waterHeightDetail(p + vec2(eps, 0.0), dist, t, windGust);
-    float hz = waterHeightDetail(p + vec2(0.0, eps), dist, t, windGust);
-    return normalize(vec3(hCenter - hx, eps, hCenter - hz));
+    float footprint = dist*dist/(uResolution.y*CAM_HEIGHT);
+    vec3 wave = swells(p,t,footprint);
+    vec3 ripple = wavePair(p,4.85,.0076,vec2(.83,-.558),vec2(-.413,.911),t,5.4,footprint)
+                + wavePair(p,8.97,.0037,vec2(-.944,.33),vec2(.68,.733),t,1.81,footprint)
+                + wavePair(p,16.7,.0017,vec2(.923,.384),vec2(-.802,.598),t,3.4,footprint);
+    wave += (.43+.88*windGust)*ripple;
+    // Unresolved capillaries: anisotropic ripples in projected lake coordinates.
+    // Log depth limits their vertical frequency near the horizon.
+    vec2 cap = vec2(p.x / pow(max(p.y,1.),.36)*4.9,log(max(p.y,1.))*43.);
+    cap += vec2(.37,.60)*sin(cap.y*.63+cap.x*.8+t*.82);
+    vec2 a = cap*vec2(1.7,1.) + vec2(-t*.8,t*1.1);
+    vec2 f = cap*vec2(4.2,2.4) + vec2(t*1.72,-t*1.1);
+    vec2 r1 = vec2(vnoise(a), vnoise(a+31.32))-.5;
+    vec2 r2 = vec2(vnoise(f), vnoise(f+65.12))-.5;
+    // Limit the loss of contrast at grazing angles without magnifying
+    // the same wave across multiple rows at the far clipping plane.
+    vec2 glint = vec2(gl_FragCoord.x*.264, gl_FragCoord.y*.78) + vec2(-t*.85,t*.98);
+    vec2 micro = vec2(vnoise(glint),vnoise(glint+71.6))-.5;
+    wave.yz += (r1*.15+r2*.16+micro*.14)*(.64+.56*windGust);
+    hCenter = wave.x*1.45 + r1.x*.044;
+    vec2 grad = wave.yz * (1.-.48*smoothstep(45.,165.,dist));
+    return normalize(vec3(-grad.x,1.,-grad.y));
   }
 
   // Soft ACES filmic roll-off matching the 70mm IMAX look of Gargantua
@@ -240,7 +149,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
 
     // Gargantua's blazing left-center relativistic beaming column & lower golden photon arch
     float beamCenter = mix(0.29, 0.34, uIsPortrait) - uParallax.x * 0.015;
-    float dBeam = (rx - beamCenter) / 0.18;
+    float dBeam = (rx - beamCenter) / 0.16;
     float beamCore = exp(-dBeam * dBeam);
 
     float dBeamWide = (rx - (beamCenter + 0.06)) / 0.34;
@@ -257,7 +166,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float bhDist = length(dBH);
     float bhShadow = 1.0 - smoothstep(0.45, 1.18, bhDist);
     float dRim = (bhDist - 1.04) / 0.22;
-    float bhRim = exp(-dRim * dRim) * smoothstep(0.30, 0.04, el);
+    float bhRim = exp(-dRim * dRim) * (1.0 - smoothstep(0.04, 0.30, el));
 
     // Warm copper-bronze right-side lensed arch glow
     float dRight = (rx - 0.74) / 0.18;
@@ -310,7 +219,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float dist = hitT;
 
     // Drifting wind "cat's-paw" gust patches across the water
-    float windGust = smoothstep(0.20, 0.82, windPatchNoise(hitP.xz * 0.075 + vec2(uTime * 0.065, -uTime * 0.038)));
+    float windGust = smoothstep(0.20, 0.82, windPatchNoise(hitP.xz * 0.075 + vec2(uTime * 0.082, -uTime * 0.038)));
 
     // Compute full-spectrum 3D wave normal & local elevation at hit point
     float hC = 0.0;
@@ -354,17 +263,17 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float crestMask = smoothstep(0.48, 0.96, heightNorm) * smoothstep(0.08, 0.65, max(0.0, N.z + 0.25));
     waterBody += amberSub * crestMask * (0.25 + 0.75 * pathMask) * (1.0 - vFrac * 0.22);
 
-    float reflWeight = clamp(fresnel * mix(1.06, 0.88, windGust) * mix(0.52, 1.08, troughAO), 0.0, 0.97);
+    float reflWeight = clamp(fresnel * mix(.92, .78, windGust) * mix(0.52, 1.08, troughAO), 0.0, 0.97);
     vec3 waterCol = mix(waterBody * troughAO, skyRefl * mix(0.62, 1.05, troughAO), reflWeight);
 
     // --- 4. MULTI-SCALE IRREGULAR SPECULAR GLINTS ON 3D WAVE FACETS ---
     vec3 H1 = normalize(Lmain + V);
-    float ndh1 = max(dot(N, H1), 0.0001);
+    float ndh1 = max(dot(N, H1), 0.0001) * (1.0 - .065 * smoothstep(38.,105.,dist));
 
     float archX = mix(0.46, 0.47, uIsPortrait) - uParallax.x * 0.012;
     vec3 Larch = normalize(vec3((archX - vUv.x) * aspect * 1.25, 0.18, 1.0));
     vec3 H2 = normalize(Larch + V);
-    float ndh2 = max(dot(N, H2), 0.0001);
+    float ndh2 = max(dot(N, H2), 0.0001) * (1.0 - .052 * smoothstep(38.,105.,dist));
 
     float specBroad   = pow(ndh2, 12.0) * 0.46 * troughAO;
     float specGolden  = pow(ndh1, 48.0) * 1.35 * smoothstep(0.22, 0.82, heightNorm);
@@ -436,7 +345,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     waterCol *= clamp(edgeVignette, 0.50, 1.0);
 
     // ACES filmic tone mapping + warm highlight curve + blue-noise film dither
-    vec3 mapped = acesFilmic(max(waterCol, vec3(0.0)));
+    vec3 mapped = acesFilmic(max(waterCol * vec3(.74,.64,.58), vec3(0.0)));
     mapped = pow(max(mapped, vec3(0.0001)), vec3(0.96));
     mapped += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
 
@@ -482,13 +391,7 @@ function createProgram(gl, vsSrc, fsSrc) {
   return program;
 }
 
-/**
- * Cinema-grade 3D raymarched WebGL GLSL water surface.
- * Uses a multi-directional non-periodic wave spectrum (cross-sea swells, irregular crests,
- * troughs, drifting wind gusts & capillary micro-ripples), slab-bounded 3D heightfield tracing,
- * Fresnel + subsurface amber crest glow, and fragmented dynamic reflections of Gargantua and
- * the shoreline homestead.
- */
+/** Reflection layer with dispersive waves, analytic slopes and grazing haze. */
 export default function HorizonWaterCanvas({ pointerRef, quality }) {
   const canvasRef = useRef(null);
 
@@ -524,13 +427,13 @@ export default function HorizonWaterCanvas({ pointerRef, quality }) {
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
     const loc = {
+      uBand: gl.getUniformLocation(program, 'uBand'),
       uResolution: gl.getUniformLocation(program, 'uResolution'),
       uTime: gl.getUniformLocation(program, 'uTime'),
       uHorizonY: gl.getUniformLocation(program, 'uHorizonY'),
       uShoreY: gl.getUniformLocation(program, 'uShoreY'),
       uParallax: gl.getUniformLocation(program, 'uParallax'),
       uIsPortrait: gl.getUniformLocation(program, 'uIsPortrait'),
-      uDetailTier: gl.getUniformLocation(program, 'uDetailTier'),
       uTruckX: gl.getUniformLocation(program, 'uTruckX'),
       uHouseX: gl.getUniformLocation(program, 'uHouseX'),
       uHouseLights: gl.getUniformLocation(program, 'uHouseLights'),
@@ -547,16 +450,29 @@ export default function HorizonWaterCanvas({ pointerRef, quality }) {
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.25 : 1.75);
+      const { horizonY, shoreY } = getHorizonMetrics(width, height);
+      const top = Math.max(0, Math.floor(horizonY - 6));
+      const bottom = Math.min(height, Math.ceil(shoreY + .06 * height + 6));
+      const bandHeight = bottom - top;
+      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.5 : 1.6);
+      canvas.style.top = top + 'px';
+      gl.uniform2f(loc.uBand, 1 - bottom / height, bandHeight / height);
       canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
+      canvas.height = Math.max(1, Math.round(bandHeight * dpr));
       canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      canvas.style.height = `${bandHeight}px`;
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
 
+    const handleResize = () => {
+      resize();
+      if (reducedMotion) {
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      }
+    };
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', handleResize);
 
     let rafId = 0;
     const startTime = performance.now();
@@ -576,13 +492,12 @@ export default function HorizonWaterCanvas({ pointerRef, quality }) {
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       gl.useProgram(program);
-      gl.uniform2f(loc.uResolution, canvas.width, canvas.height);
+      gl.uniform2f(loc.uResolution, width * dpr, height * dpr);
       gl.uniform1f(loc.uTime, t);
       gl.uniform1f(loc.uHorizonY, horizonY * invH);
       gl.uniform1f(loc.uShoreY, shoreY * invH);
       gl.uniform2f(loc.uParallax, px, py);
       gl.uniform1f(loc.uIsPortrait, quality.isPortrait ? 1.0 : 0.0);
-      gl.uniform1f(loc.uDetailTier, isLowTier ? 0.0 : 1.0);
 
       gl.uniform2f(loc.uTruckX, bounds.truck.left * invW, bounds.truck.right * invW);
       gl.uniform2f(loc.uHouseX, bounds.house.left * invW, bounds.house.right * invW);
@@ -606,7 +521,7 @@ export default function HorizonWaterCanvas({ pointerRef, quality }) {
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', handleResize);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
     };

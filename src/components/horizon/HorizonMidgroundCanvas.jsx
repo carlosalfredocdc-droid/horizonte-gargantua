@@ -50,12 +50,15 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
     const computeLayoutAndBake = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.35 : 2.0);
+      dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.8 : 2.0);
       canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
+      const top = Math.floor(height * 0.42);
+      const slice = height - top;
+      canvas.style.top = top + 'px';
+      canvas.height = Math.max(1, Math.ceil(slice * dpr));
       canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.style.height = `${slice}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
 
       const vbX = isPortrait ? 590 : 0;
       const vbW = isPortrait ? 820 : 1600;
@@ -82,8 +85,15 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
       truckSprite = createOffscreenSprite(162, 60, 22, 18, bakeScale, paintCinematicPickup);
     };
 
+    const handleResize = () => {
+      computeLayoutAndBake();
+      if (reducedMotion) {
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      }
+    };
     computeLayoutAndBake();
-    window.addEventListener('resize', computeLayoutAndBake);
+    window.addEventListener('resize', handleResize);
 
     let rafId = 0;
     const startTime = performance.now();
@@ -238,7 +248,7 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', computeLayoutAndBake);
+      window.removeEventListener('resize', handleResize);
     };
   }, [pointerRef, quality.isPortrait, quality.prefersReducedMotion, quality.tier]);
 
