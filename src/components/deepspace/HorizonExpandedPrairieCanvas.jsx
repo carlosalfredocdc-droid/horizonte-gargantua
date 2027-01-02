@@ -39,13 +39,17 @@ function smoothstep01(t) {
 }
 
 /**
- * Additive full-width expanded prairie & backlit horizon canvas.
+ * Additive full-width expanded lake & backlit prairie canvas.
  *
- * Activates seamlessly as the camera zooms out (0% overhead when zoom === 0 or
- * when Solo Gargantua mode hides the Earth), rendering thousands of real swaying
- * backlit grass blades, wild seed plumes, warm shoreline water reflections, and
- * textured soil across 100% of the viewport width and down to the bottom edge.
- * Eliminates dark empty margins around the scaled central farmhouse/prairie.
+ * Key guarantees:
+ *  - ZERO cost when zoom === 0 or Solo Gargantua hides the Earth.
+ *  - Immediately 100% opaque ground/water backing the instant zoom begins (z > 0.0005),
+ *    eliminating any momentary ground transparency during the first tap of zoom out.
+ *  - Expands the visible lake water surface dramatically across 100% width with
+ *    perspective-foreshortened wave swells, broken golden specular glints, subtle
+ *    wet shoreline rim, and warm multi-arch Gargantua reflections.
+ *  - Renders thousands of swaying golden-backlit prairie grass blades and seed plumes
+ *    all the way to the left, right, and bottom edges of the viewport.
  */
 export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deepSpaceRef }) {
   const canvasRef = useRef(null);
@@ -67,13 +71,14 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
     let layers = [];
     let plumes = [];
     let motes = [];
+    let waveRows = [];
     let wasVisible = false;
 
     const stemBuckets = STEM_PALETTE.map(() => []);
     const oliveBuckets = OLIVE_STEM_PALETTE.map(() => []);
     const tipBuckets = TIP_PALETTE.map(() => []);
 
-    const buildExpandedField = () => {
+    const buildExpandedWorld = () => {
       let seed = 481927;
       const rand = () => {
         seed = (seed * 16807) % 2147483647;
@@ -81,6 +86,37 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
       };
 
       const densityScale = Math.max(0.75, Math.min(1.42, width / 1440));
+
+      // --- Precompute deterministic perspective wavelets & broken glint segments ---
+      waveRows = [];
+      const rowCount = isLowTier ? 26 : 44;
+      for (let r = 0; r < rowCount; r++) {
+        // Quadratic perspective spacing: tightly packed near horizon, bolder near shore
+        const u = (r + 0.5) / rowCount;
+        const v = Math.pow(u, 1.55);
+        const segCount = isLowTier ? 4 + Math.floor((1 - v) * 3) : 6 + Math.floor((1 - v) * 5);
+        const segments = [];
+        for (let s = 0; s < segCount; s++) {
+          segments.push({
+            xNorm: rand() * 1.18 - 0.09,
+            lenFrac: (0.045 + rand() * 0.14) * (0.65 + 0.65 * (1 - v)),
+            speed: (0.012 + rand() * 0.022) * (rand() < 0.5 ? 1 : -1) * (0.45 + 0.75 * v),
+            phase: rand() * Math.PI * 2,
+            freq: 0.9 + rand() * 1.4,
+            sparkle: rand() > 0.76 ? 1.45 : 1.0,
+          });
+        }
+        waveRows.push({
+          v,
+          swellAmp: 0.6 + v * 2.2,
+          swellFreq: 1.0 + rand() * 0.8,
+          phase: rand() * Math.PI * 2,
+          darkAlpha: 0.14 + v * 0.24,
+          segments,
+        });
+      }
+
+      // --- 4-LOD swaying prairie grass strata ---
       const baseCounts = isLowTier
         ? [520, 560, 520, 320]
         : [1060, 1120, 1040, 620];
@@ -205,7 +241,8 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
       width = window.innerWidth;
       height = window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, isLowTier ? 1.4 : 1.55);
-      topOffset = Math.floor(height * 0.58);
+      // Start higher (50%) so expanded lake water never clips even when panning vertically
+      topOffset = Math.floor(height * 0.50);
       const slice = height - topOffset;
       canvas.style.top = `${topOffset}px`;
       canvas.style.width = `${width}px`;
@@ -213,7 +250,7 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.ceil(slice * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, -topOffset * dpr);
-      buildExpandedField();
+      buildExpandedWorld();
     };
 
     let resizeTimer;
@@ -233,7 +270,7 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
       const solo = ds?.solo ?? 0;
 
       // Zero per-frame draw cost when at original default view or hidden in solo mode
-      if (z <= 0.004 || solo >= 0.996) {
+      if (z <= 0.0005 || solo >= 0.996) {
         if (wasVisible) {
           ctx.clearRect(0, topOffset, width, height - topOffset);
           canvas.style.opacity = '0';
@@ -243,94 +280,196 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
         return;
       }
 
-      const zEase = smoothstep01(z);
-      const revealAlpha = smoothstep01((zEase - 0.015) / 0.24);
-      canvas.style.opacity = revealAlpha.toFixed(4);
-      wasVisible = true;
+      // Immediately opaque behind .horizon-earth-inner so the ground NEVER turns
+      // transparent during the first tap of zoom out!
+      if (!wasVisible || canvas.style.opacity !== '1') {
+        canvas.style.opacity = '1';
+        wasVisible = true;
+      }
 
+      const zEase = smoothstep01(z);
       const t = reducedMotion ? 0 : (now - startTime) * 0.001;
       const px = pointerRef?.current?.x || 0;
       const py = pointerRef?.current?.y || 0;
       const panX = ds?.panX || 0;
       const panY = ds?.panY || 0;
 
-      // Match the exact dynamic horizonY and shoreY of the scaled central Earth stage
+      // Exact horizon/shoreline math matching .horizon-earth-inner (transform-origin: 60% 67.3%)
       const minScale = isCompact ? 0.70 : 0.66;
       const earthScale = 1.0 - (1.0 - minScale) * zEase;
       const horizonShiftVh = (isCompact ? 1.8 : 2.2) * zEase - panY * 3.8 * zEase;
 
       const baseHorizonFrac = 1 - SHORE_FROM_BOTTOM - WATER_BAND_FRAC;
-      const horizonY =
+      const baseWaterH = Math.max(height * WATER_BAND_FRAC, WATER_BAND_MIN_PX);
+
+      // Scaled shoreline stays locked pixel-for-pixel beneath the farmhouse/pickup/windmill
+      const scaledHorizonY =
         height * (baseHorizonFrac + horizonShiftVh * 0.01) + py * PARALLAX_SHORE_Y * earthScale;
-      const waterH = Math.max(height * WATER_BAND_FRAC, WATER_BAND_MIN_PX) * earthScale;
-      const shoreY = horizonY + waterH;
-      const fieldH = Math.max(60, height - shoreY + 14);
+      const shoreY = scaledHorizonY + baseWaterH * earthScale;
+
+      // Expand the lake band upward as you zoom out so MUCH more water is visibly rendered
+      // (instead of shrinking down to 0.66x height, the lake opens up across the entire horizon!)
+      const extraWaterLift = baseWaterH * (isCompact ? 0.44 : 0.56) * zEase;
+      const horizonY = Math.max(topOffset + 4, scaledHorizonY - extraWaterLift);
+      const waterH = Math.max(40, shoreY - horizonY);
+      const fieldH = Math.max(60, height - shoreY + 18);
 
       ctx.clearRect(0, topOffset, width, height - topOffset);
 
-      // Backlight horizontal anchor synchronized with Gargantua's bright left-center beaming wing
+      // Backlight horizontal anchors synchronized with Gargantua's beaming wing & lower arch
       const lightCenterX = width * (isCompact ? 0.44 : 0.43) - (px * 12 + panX * 38 * zEase);
+      const archCenterX = width * (isCompact ? 0.52 : 0.54) - (px * 10 + panX * 32 * zEase);
+      const rightArchX = width * 0.72 - (px * 8 + panX * 26 * zEase);
 
-      // --- 1. CONTINUOUS SHIMMERING BACKLIT LAKE WATER STRIP ACROSS FULL 100VW ---
-      const waterGrad = ctx.createLinearGradient(0, horizonY - 2, 0, shoreY + 4);
-      waterGrad.addColorStop(0, 'rgba(32, 14, 5, 0)');
-      waterGrad.addColorStop(0.14, 'rgba(72, 31, 10, 0.86)');
-      waterGrad.addColorStop(0.42, 'rgba(42, 18, 6, 0.96)');
-      waterGrad.addColorStop(0.84, 'rgba(18, 8, 3, 0.99)');
-      waterGrad.addColorStop(1, 'rgba(10, 4, 2, 1)');
+      // --- 1. EXPANSIVE, DEEP, PERSPECTIVE-RENDERED LAKE WATER ACROSS 100% WIDTH ---
+      // Soft atmospheric horizon mist edge seamlessly meeting the sky
+      const waterGrad = ctx.createLinearGradient(0, horizonY - 4, 0, shoreY + 6);
+      waterGrad.addColorStop(0, 'rgba(34, 15, 5, 0)');
+      waterGrad.addColorStop(0.08, 'rgba(58, 25, 8, 0.88)');
+      waterGrad.addColorStop(0.24, 'rgba(46, 19, 6, 0.97)');
+      waterGrad.addColorStop(0.56, 'rgba(24, 10, 4, 0.99)');
+      waterGrad.addColorStop(0.86, 'rgba(13, 6, 2, 1)');
+      waterGrad.addColorStop(1, '#090402');
       ctx.fillStyle = waterGrad;
-      ctx.fillRect(0, horizonY - 2, width, waterH + 6);
+      ctx.fillRect(0, horizonY - 4, width, waterH + 10);
 
-      // Warm golden Gargantua reflection sheen spanning smoothly across the horizon water
-      const waterGlow = ctx.createRadialGradient(
+      // Primary blazing golden Gargantua light-path cone across the expanded lake
+      const mainCone = ctx.createRadialGradient(
         lightCenterX,
-        horizonY + waterH * 0.12,
-        10,
+        horizonY + waterH * 0.08,
+        12,
         lightCenterX,
-        horizonY + waterH * 0.35,
-        width * 0.56
+        horizonY + waterH * 0.42,
+        width * 0.58
       );
-      waterGlow.addColorStop(0, 'rgba(255, 204, 112, 0.58)');
-      waterGlow.addColorStop(0.28, 'rgba(224, 124, 34, 0.34)');
-      waterGlow.addColorStop(0.62, 'rgba(108, 44, 12, 0.14)');
-      waterGlow.addColorStop(1, 'rgba(10, 4, 2, 0)');
-      ctx.fillStyle = waterGlow;
-      ctx.fillRect(0, horizonY, width, waterH + 2);
+      mainCone.addColorStop(0, 'rgba(255, 214, 128, 0.64)');
+      mainCone.addColorStop(0.20, 'rgba(232, 138, 42, 0.42)');
+      mainCone.addColorStop(0.48, 'rgba(148, 66, 18, 0.20)');
+      mainCone.addColorStop(0.78, 'rgba(64, 26, 8, 0.08)');
+      mainCone.addColorStop(1, 'rgba(10, 4, 2, 0)');
+      ctx.fillStyle = mainCone;
+      ctx.fillRect(0, horizonY, width, waterH + 4);
 
-      // Delicate animated horizontal specular water ripples along left/right flanks
-      ctx.lineWidth = 1.0;
-      const rippleRows = isLowTier ? 10 : 18;
-      for (let r = 0; r < rippleRows; r++) {
-        const v = (r + 0.5) / rippleRows;
-        const ry = horizonY + v * waterH;
-        const alpha = (0.06 + 0.14 * (1 - v)) * (0.65 + 0.35 * Math.sin(t * 1.4 + r * 2.1));
-        const spanW = width * (0.28 + 0.36 * (1 - v * 0.5));
-        const drift = Math.sin(t * (0.8 + v * 0.9) + r * 1.7) * 18;
-        const rg = ctx.createLinearGradient(
-          lightCenterX - spanW + drift,
-          ry,
-          lightCenterX + spanW + drift,
-          ry
-        );
-        rg.addColorStop(0, 'rgba(220, 124, 38, 0)');
-        rg.addColorStop(0.42, `rgba(255, 198, 102, ${(alpha * 0.85).toFixed(3)})`);
-        rg.addColorStop(0.58, `rgba(255, 218, 136, ${alpha.toFixed(3)})`);
-        rg.addColorStop(1, 'rgba(180, 88, 24, 0)');
-        ctx.strokeStyle = rg;
-        ctx.beginPath();
-        ctx.moveTo(lightCenterX - spanW + drift, ry);
-        ctx.lineTo(lightCenterX + spanW + drift, ry);
-        ctx.stroke();
+      // Broad lower golden arch reflection wash across center water
+      const archWash = ctx.createRadialGradient(
+        archCenterX,
+        horizonY + waterH * 0.14,
+        14,
+        archCenterX,
+        horizonY + waterH * 0.48,
+        width * 0.46
+      );
+      archWash.addColorStop(0, 'rgba(245, 162, 68, 0.28)');
+      archWash.addColorStop(0.48, 'rgba(154, 72, 20, 0.12)');
+      archWash.addColorStop(1, 'rgba(10, 4, 2, 0)');
+      ctx.fillStyle = archWash;
+      ctx.fillRect(0, horizonY, width, waterH + 4);
+
+      // Subtle warm copper-bronze reflection flanking the right side
+      const rightWash = ctx.createRadialGradient(
+        rightArchX,
+        horizonY + waterH * 0.16,
+        10,
+        rightArchX,
+        horizonY + waterH * 0.42,
+        width * 0.30
+      );
+      rightWash.addColorStop(0, 'rgba(196, 98, 30, 0.18)');
+      rightWash.addColorStop(0.55, 'rgba(92, 36, 10, 0.07)');
+      rightWash.addColorStop(1, 'rgba(10, 4, 2, 0)');
+      ctx.fillStyle = rightWash;
+      ctx.fillRect(0, horizonY, width, waterH + 4);
+
+      // Perspective-foreshortened dark wave troughs + organic broken golden specular glints
+      for (let r = 0; r < waveRows.length; r++) {
+        const row = waveRows[r];
+        const v = row.v;
+        const ry = horizonY + 2 + v * (waterH - 3);
+
+        // Subtle dark trough shadow band separating swells for real 3D depth
+        const troughH = 1.0 + v * 2.8;
+        ctx.fillStyle = `rgba(3, 1, 1, ${(row.darkAlpha * (0.45 + 0.55 * (1 - Math.abs(v - 0.5)))).toFixed(3)})`;
+        ctx.fillRect(0, ry - troughH * 0.5, width, troughH);
+
+        // Broken glowing wave-crest highlights driven by Gargantua's horizontal light envelope
+        const baseLw = 0.75 + v * 1.95;
+        ctx.lineWidth = baseLw;
+        const segs = row.segments;
+        for (let s = 0; s < segs.length; s++) {
+          const seg = segs[s];
+          const xNorm = ((seg.xNorm + t * seg.speed + 1.2) % 1.2) - 0.1;
+          const cx = xNorm * width;
+          const halfLen = seg.lenFrac * width * 0.5;
+          const x0 = cx - halfLen;
+          const x1 = cx + halfLen;
+          if (x1 < -10 || x0 > width + 10) continue;
+
+          // Distance-based illumination from both main beaming wing & secondary arch
+          const dMain = (cx - lightCenterX) / (width * 0.34);
+          const dArch = (cx - archCenterX) / (width * 0.48);
+          const dRight = (cx - rightArchX) / (width * 0.28);
+          const env =
+            Math.exp(-dMain * dMain) * 0.92 +
+            Math.exp(-dArch * dArch) * 0.42 +
+            Math.exp(-dRight * dRight) * 0.22;
+
+          const shimmer = 0.55 + 0.45 * Math.sin(t * seg.freq + seg.phase);
+          const alpha = Math.min(0.88, (0.045 + env * 0.28) * shimmer * seg.sparkle * (0.42 + 0.58 * (1 - v * 0.45)));
+          if (alpha < 0.025) continue;
+
+          const yWobble = Math.sin(t * row.swellFreq + row.phase + s * 1.9) * row.swellAmp * 0.35;
+          const g = ctx.createLinearGradient(x0, ry + yWobble, x1, ry + yWobble);
+          const rCol = env > 0.75 ? 255 : env > 0.35 ? 242 : 196;
+          const gCol = env > 0.75 ? 220 : env > 0.35 ? 168 : 104;
+          const bCol = env > 0.75 ? 138 : env > 0.35 ? 74 : 36;
+          g.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
+          g.addColorStop(0.5, `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha.toFixed(3)})`);
+          g.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
+
+          ctx.strokeStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(x0, ry + yWobble);
+          ctx.quadraticCurveTo(cx, ry - yWobble * 1.15, x1, ry + yWobble);
+          ctx.stroke();
+        }
       }
 
-      // --- 2. RICH DARK RURAL SOIL BASE & GOLDEN SHORELINE BANK RIM ---
+      // Luminous golden horizon waterline skimming right across 100% width
+      const hzLineGrad = ctx.createLinearGradient(0, horizonY, width, horizonY);
+      hzLineGrad.addColorStop(0, 'rgba(130, 58, 16, 0.08)');
+      hzLineGrad.addColorStop(0.22, 'rgba(226, 134, 42, 0.34)');
+      hzLineGrad.addColorStop(0.43, 'rgba(255, 214, 128, 0.56)');
+      hzLineGrad.addColorStop(0.68, 'rgba(218, 120, 34, 0.30)');
+      hzLineGrad.addColorStop(1, 'rgba(110, 48, 14, 0.06)');
+      ctx.strokeStyle = hzLineGrad;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 1);
+      ctx.lineTo(width, horizonY + 1);
+      ctx.stroke();
+
+      // Subtle golden wet shoreline lap right along shoreY before the grass roots
+      const wetRimGrad = ctx.createLinearGradient(0, shoreY, width, shoreY);
+      wetRimGrad.addColorStop(0, 'rgba(150, 72, 20, 0.14)');
+      wetRimGrad.addColorStop(0.28, 'rgba(244, 168, 66, 0.48)');
+      wetRimGrad.addColorStop(0.44, 'rgba(255, 222, 134, 0.72)');
+      wetRimGrad.addColorStop(0.72, 'rgba(204, 112, 36, 0.34)');
+      wetRimGrad.addColorStop(1, 'rgba(98, 42, 12, 0.10)');
+      ctx.strokeStyle = wetRimGrad;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, shoreY);
+      ctx.lineTo(width, shoreY);
+      ctx.stroke();
+
+      // --- 2. 100% SOLID OPAQUE DARK RURAL SOIL BASE (zero transparency leaks!) ---
       const soilGrad = ctx.createLinearGradient(0, shoreY, 0, height);
       soilGrad.addColorStop(0, '#140904');
-      soilGrad.addColorStop(0.18, '#0c0502');
-      soilGrad.addColorStop(0.55, '#070301');
+      soilGrad.addColorStop(0.16, '#0c0502');
+      soilGrad.addColorStop(0.54, '#070301');
       soilGrad.addColorStop(1, '#030101');
       ctx.fillStyle = soilGrad;
-      ctx.fillRect(0, shoreY - 1, width, fieldH + 4);
+      ctx.fillRect(0, shoreY, width, fieldH + 10);
 
       // Warm grazing horizon bounce across the upper meadow soil
       const soilBounce = ctx.createRadialGradient(
@@ -341,25 +480,11 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
         shoreY + fieldH * 0.14,
         width * 0.58
       );
-      soilBounce.addColorStop(0, 'rgba(236, 148, 54, 0.20)');
-      soilBounce.addColorStop(0.45, 'rgba(146, 70, 18, 0.08)');
+      soilBounce.addColorStop(0, 'rgba(236, 148, 54, 0.22)');
+      soilBounce.addColorStop(0.45, 'rgba(146, 70, 18, 0.085)');
       soilBounce.addColorStop(1, 'rgba(8, 3, 2, 0)');
       ctx.fillStyle = soilBounce;
       ctx.fillRect(0, shoreY, width, fieldH);
-
-      // Crisp golden shoreline rim line
-      const rimGrad = ctx.createLinearGradient(0, shoreY, width, shoreY);
-      rimGrad.addColorStop(0, 'rgba(140, 68, 18, 0.10)');
-      rimGrad.addColorStop(0.28, 'rgba(240, 162, 62, 0.42)');
-      rimGrad.addColorStop(0.45, 'rgba(255, 218, 128, 0.62)');
-      rimGrad.addColorStop(0.72, 'rgba(196, 108, 34, 0.28)');
-      rimGrad.addColorStop(1, 'rgba(90, 40, 12, 0.08)');
-      ctx.strokeStyle = rimGrad;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, shoreY + 1);
-      ctx.lineTo(width, shoreY + 1);
-      ctx.stroke();
 
       // --- 3. 4-LOD SWAYING BACKLIT PRAIRIE GRASS ACROSS ENTIRE 100VW x FIELDH ---
       ctx.lineCap = 'round';
@@ -400,7 +525,6 @@ export default function HorizonExpandedPrairieCanvas({ pointerRef, quality, deep
           const cy = by - bh * 0.55;
 
           const rowFrac = Math.max(0, Math.min(1, b.depthRow));
-          // Broad golden Gargantua backlight illuminating the entire wide meadow
           const distToGlow = Math.abs(bx - lightCenterX) / (width * 0.72);
           const sunFactor = Math.max(0.14, Math.exp(-distToGlow * distToGlow * 1.25));
           const shadowPatch = 0.66 + 0.34 * Math.sin(b.baseXNorm * 20.0 + rowFrac * 9.0);
