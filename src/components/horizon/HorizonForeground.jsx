@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import HorizonWaterCanvas from './HorizonWaterCanvas';
 import HorizonMidgroundCanvas from './HorizonMidgroundCanvas';
 import HorizonGrassCanvas from './HorizonGrassCanvas';
+import HorizonExpandedWaterCanvas from '../deepspace/HorizonExpandedWaterCanvas';
 import HorizonExpandedPrairieCanvas from '../deepspace/HorizonExpandedPrairieCanvas';
 
 /**
@@ -138,7 +139,14 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
   return (
     <div className="horizon-stage" aria-hidden="true">
       <div ref={earthLayersRef} className="horizon-earth-layers">
-        {/* Additive full-width swaying backlit prairie & shoreline extension (idle at zoom = 0) */}
+        {/* Additive full-width WebGL 3D lake water matching HorizonWaterCanvas verbatim */}
+        <HorizonExpandedWaterCanvas
+          pointerRef={pointerRef}
+          quality={quality}
+          deepSpaceRef={deepSpaceRef}
+        />
+
+        {/* Additive full-width solid soil & flanking swaying prairie grass (zero ghosting) */}
         <HorizonExpandedPrairieCanvas
           pointerRef={pointerRef}
           quality={quality}
