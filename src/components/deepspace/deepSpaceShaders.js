@@ -13,9 +13,9 @@ const SHARED_COSMOS_GLSL = /* glsl */ `
 
   struct GargantuaMask {
     float b;
-    float shadowClear;  // 0 inside event horizon shadow, 1 outside
-    float diskClear;    // 0 through dense inner disk/arch, 1 in clear space
-    float fullClear;    // Combined background clearness outside Gargantua
+    float shadowClear;
+    float diskClear;
+    float fullClear;
   };
 
   GargantuaMask evalGargantuaMask(vec3 eyeRay, vec3 camPos, mat4 bhInvMat, float bhScale, float diskOuter) {
@@ -28,28 +28,21 @@ const SHARED_COSMOS_GLSL = /* glsl */ `
     float sine = max(0.00001, length(normal));
     float b = R * sine / lapse;
 
-    // Only rays pointing generally toward the black hole hemisphere can be occluded
     float facing = dot(-er, rd);
     if (facing <= 0.0) {
       return GargantuaMask(99.0, 1.0, 1.0, 1.0);
     }
 
-    // Razor-clean shadow occlusion matching Schwarzschild critical curve
     float shadowClear = smoothstep(BH_CRIT * 0.99, BH_CRIT * 1.18, b);
 
-    // Softly attenuate background stars & nebulae behind the luminous equatorial disk,
-    // raised plume, and lensed photon arch so Gargantua keeps 100% of its visual identity.
     vec3 tangent = normalize(cross(-er, vec3(0.0, 1.0, 0.0)));
     vec3 pole = cross(tangent, -er);
     vec2 bhScreen = vec2(dot(rd, tangent), dot(rd, pole)) * R / max(0.18, facing);
 
-    // Thin equatorial accretion disk band (extends to ~diskOuter horizontally)
     float eqBand = exp(-sqrDS(bhScreen.y / 1.55))
                  * (1.0 - smoothstep(diskOuter * 0.68, diskOuter * 1.12, abs(bhScreen.x)));
-    // Raised translucent diagonal plume envelope
     float plumeH = bhScreen.y - 0.51 - 0.083 * bhScreen.x;
     float plumeEnv = exp(-sqrDS(plumeH / 1.15) - sqrDS((bhScreen.x + 0.35) / 7.6));
-    // Inner lensed arches + photon ring glare envelope (fades cleanly by b ~ 5.8)
     float archGlow = exp(-sqrDS(max(0.0, b - BH_CRIT) / 1.85));
 
     float diskOcc = clamp(max(max(eqBand * 0.92, plumeEnv * 0.72), archGlow * 0.78), 0.0, 0.96);
@@ -65,14 +58,14 @@ const SHARED_COSMOS_GLSL = /* glsl */ `
 `;
 
 /**
- * Layer A: Deep-Space Backdrop Sphere (1 draw call, renderOrder = 1)
+ * Layer A: Cinema-Grade Deep-Space Backdrop Sphere (1 draw call, renderOrder = 1)
  *
- * Introduces restrained, scientifically inspired cosmic structures:
- *  - Tilted distant galactic plane with dark interstellar dust rifts
- *  - Ultra-faint diffuse interstellar dust and minimal nebular filaments
- *  - Subtle large-scale background luminosity gradients
- *  - Seamless zoom-out veil over the frozen below-horizon twilight band
- *    strictly outside Gargantua's silhouette (zero effect at zoomOut == 0)
+ * Renders an authentic, restrained astronomical deep-space dome:
+ *  - 5-octave domain-warped Milky Way unresolved star-cloud band
+ *  - Crisp Barnard-style dark interstellar dust rifts & Bok globule absorption veins
+ *  - Sub-pixel micro-starlight dust shimmer embedded inside the galactic band
+ *  - Whisper-faint diffuse interstellar cirrus & dark reflection-nebula knots
+ *  - Seamless below-horizon cosmic transition strictly active in Solo Gargantua mode
  */
 export const deepSpaceBackdropVertexShader = /* glsl */ `
   varying vec3 vWorldDir;
@@ -126,15 +119,27 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
     return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
   }
 
-  float fbm3(vec3 p) {
+  float fbm5(vec3 p) {
     float v = 0.0;
-    float a = 0.52;
-    for (int i = 0; i < 4; i++) {
+    float a = 0.50;
+    for (int i = 0; i < 5; i++) {
       v += a * vnoise3(p);
-      p = p * 2.07 + vec3(13.1, -7.4, 5.9);
+      p = p * 2.06 + vec3(13.1, -7.4, 5.9);
       a *= 0.49;
     }
     return v;
+  }
+
+  // Ultra-fine unresolved background star-cloud grain (gives authentic photographic depth)
+  float microStarDust(vec3 dir, float spread) {
+    vec3 p = dir * 275.0;
+    vec3 id = floor(p);
+    float h = hash31(id);
+    if (h < 0.86) return 0.0;
+    vec3 off = vec3(hash31(id + 2.3), hash31(id + 7.1), hash31(id + 13.7)) - 0.5;
+    vec3 d = fract(p) - 0.5 - 0.52 * off;
+    float s2 = 0.012 + 0.42 * sqrDS(275.0 * spread);
+    return exp(-dot(d, d) / s2) * (0.012 / s2) * smoothstep(0.86, 1.0, h);
   }
 
   float ign(vec2 p) {
@@ -155,72 +160,92 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
     float bhProtect = smoothstep(BH_CRIT * 1.15, BH_CRIT * 2.35, mask.b) * mask.diskClear;
     if (bhProtect < 0.002) discard;
 
+    float spread = max(length(dFdx(dir)), length(dFdy(dir)));
+
     // Galactic coordinates on the unit celestial sphere
     float galLat = dot(dir, uGalacticNormal);
     float galCoreAlign = clamp(dot(dir, uGalacticCore) * 0.5 + 0.5, 0.0, 1.0);
 
-    // Domain-warped subtle astronomical structures (no cartoon swirls or neon colors)
-    vec3 warp = vec3(
-      vnoise3(dir * 2.4 + vec3(1.7, 4.2, -2.1)),
-      vnoise3(dir * 2.4 + vec3(-3.5, 1.1, 6.4)),
-      vnoise3(dir * 2.4 + vec3(5.2, -2.9, 1.8))
+    // Multi-scale domain-warped astronomical structure
+    vec3 warp1 = vec3(
+      vnoise3(dir * 2.3 + vec3(1.7, 4.2, -2.1)),
+      vnoise3(dir * 2.3 + vec3(-3.5, 1.1, 6.4)),
+      vnoise3(dir * 2.3 + vec3(5.2, -2.9, 1.8))
+    ) - 0.5;
+    vec3 warp2 = vec3(
+      vnoise3(dir * 5.4 + warp1 * 1.2 + vec3(8.1, -2.3, 4.5)),
+      vnoise3(dir * 5.4 + warp1 * 1.2 + vec3(-4.2, 6.7, -1.9)),
+      vnoise3(dir * 5.4 + warp1 * 1.2 + vec3(2.9, -5.8, 7.2))
     ) - 0.5;
 
-    float broadCloud = fbm3(dir * 2.9 + warp * 0.55);
-    float fineDust = fbm3(dir * 7.2 + warp * 0.9 + vec3(9.4, -3.2, 4.1));
+    float broadCloud = fbm5(dir * 2.8 + warp1 * 0.62);
+    float fineCloud = fbm5(dir * 7.6 + warp1 * 0.85 + warp2 * 0.35 + vec3(9.4, -3.2, 4.1));
 
-    // Distant Milky-Way-like unresolved starlight band with organic dark absorption rift
-    float bandWide = exp(-sqrDS(galLat / 0.25));
-    float bandCore = exp(-sqrDS(galLat / 0.11));
-    float riftNoise = fbm3(dir * 5.6 + warp * 1.15 + vec3(-4.1, 8.3, 2.7));
-    float darkRift = smoothstep(0.38, 0.72, riftNoise) * exp(-sqrDS((galLat + (riftNoise - 0.5) * 0.09) / 0.048));
+    // Milky Way star-cloud profile + multi-layered dark Barnard interstellar dust rifts
+    float bandWide = exp(-sqrDS(galLat / 0.27));
+    float bandCore = exp(-sqrDS(galLat / 0.115));
 
-    float starlightGlow = (bandWide * (0.45 + 0.55 * broadCloud) + bandCore * 0.55 * fineDust)
-                        * (0.62 + 0.58 * pow(max(0.0001, galCoreAlign), 1.6))
-                        * (1.0 - darkRift * 0.78);
+    float riftPrimary = fbm5(dir * 5.8 + warp1 * 1.25 + warp2 * 0.38 + vec3(-4.1, 8.3, 2.7));
+    float riftFine = fbm5(dir * 14.5 + warp2 * 0.65 + vec3(3.4, -9.1, 1.5));
+    float darkVein = smoothstep(0.36, 0.68, riftPrimary * 0.72 + riftFine * 0.28)
+                   * exp(-sqrDS((galLat + (riftPrimary - 0.5) * 0.105) / 0.052));
+    // Secondary dark Bok dust knots embedded along the band edges
+    float dustKnots = smoothstep(0.62, 0.84, fineCloud) * bandWide * 0.52;
 
-    // Extremely faint interstellar cirrus / diffuse dust wisps across the deep void
-    float cirrus = smoothstep(0.50, 0.84, broadCloud * 0.65 + fineDust * 0.35) * (1.0 - bandCore * 0.5);
+    float dustAbsorption = clamp(darkVein * 0.86 + dustKnots * 0.42, 0.0, 0.90);
 
-    // Subtle dark, scientific color palette: obsidian void, cool slate starlight, whisper-warm core dust
-    vec3 deepVoid = vec3(0.0028, 0.0038, 0.0078);
-    vec3 coolGalactic = vec3(0.018, 0.024, 0.042);
-    vec3 warmCoreDust = vec3(0.030, 0.024, 0.020);
-    vec3 faintCirrus = vec3(0.010, 0.013, 0.022);
+    float starlightGlow = (bandWide * (0.42 + 0.58 * broadCloud) + bandCore * 0.78 * fineCloud)
+                        * (0.58 + 0.68 * pow(max(0.0001, galCoreAlign), 1.5))
+                        * (1.0 - dustAbsorption);
 
-    vec3 galacticTint = mix(coolGalactic, warmCoreDust, sqrDS(galCoreAlign) * 0.58);
+    // Whisper-faint interstellar cirrus & dark reflection-nebula knots (low saturation, scientific)
+    float cirrus = smoothstep(0.46, 0.84, broadCloud * 0.60 + fineCloud * 0.40) * (1.0 - bandCore * 0.42);
+    float reflKnot = smoothstep(0.66, 0.88, fineCloud) * smoothstep(0.50, 0.78, broadCloud) * (1.0 - darkVein);
+
+    // Unresolved sub-pixel stellar dust concentrated in the Milky Way clouds
+    float unresolvedDust = microStarDust(dir, spread) * (0.14 + 1.15 * starlightGlow) * (1.0 - dustAbsorption * 0.8);
+
+    // Calibrated dark IMAX astronomical palette (no cartoon magentas/cyans)
+    vec3 deepVoid      = vec3(0.0022, 0.0032, 0.0068);
+    vec3 outerSilver   = vec3(0.022,  0.030,  0.054);
+    vec3 warmCoreDust  = vec3(0.044,  0.033,  0.024);
+    vec3 faintCirrus   = vec3(0.014,  0.018,  0.032);
+    vec3 subtleBlueNeb = vec3(0.024,  0.036,  0.062);
+    vec3 microTint     = mix(vec3(0.76, 0.84, 1.0), vec3(1.0, 0.88, 0.74), pow(max(0.0001, galCoreAlign), 1.3));
+
+    vec3 galacticTint = mix(outerSilver, warmCoreDust, sqrDS(galCoreAlign) * 0.62);
     vec3 cosmosColor = deepVoid
-                     + galacticTint * starlightGlow * 1.05
-                     + faintCirrus * cirrus * 0.55;
+                     + galacticTint * starlightGlow * 1.28
+                     + faintCirrus * cirrus * 0.68
+                     + subtleBlueNeb * reflKnot * 0.42
+                     + microTint * unresolvedDust * 0.46;
 
-    // Subtle background luminosity gradient (never uniform flat black)
-    float voidVariation = 0.78 + 0.44 * vnoise3(dir * 1.55 + vec3(2.3, -1.7, 4.1));
+    // Subtle large-scale cosmological luminosity gradient
+    float voidVariation = 0.76 + 0.46 * vnoise3(dir * 1.55 + vec3(2.3, -1.7, 4.1));
     cosmosColor *= voidVariation;
 
-    // 1. Subtle deep-space structure visibility:
-    //    In unified horizon mode, keeps the warm backlit glow right along the horizon clean
-    //    while opening rich dark deep-space structure across the upper cosmos.
-    //    In solo mode ("Ver Gargantua completo"), reveals full 360° cosmos everywhere.
-    float upperSkyMask = smoothstep(-0.02, 0.36, dir.y);
-    float horizonClearSky = smoothstep(0.03, 0.24, dir.y);
-    float spaceReveal = smoothstep(0.06, 0.65, uZoomOut);
+    // 1. Visibility across zoom levels:
+    //    - At zoom=0: restrained presence in upper dark twilight sky.
+    //    - In Unified Zoom-Out (zoom -> 1, solo = 0): full crisp deep-space sky above the horizon.
+    //    - In Solo Gargantua ("Ver Gargantua completo"): full 360° cosmos everywhere.
+    float upperSkyMask = smoothstep(-0.02, 0.34, dir.y);
+    float horizonClearSky = smoothstep(0.01, 0.20, dir.y);
+    float spaceReveal = smoothstep(0.04, 0.52, uZoomOut);
     float skyDomain = mix(horizonClearSky, 1.0, smoothstep(0.08, 0.65, uSoloMode));
-    float structureWeight = mix(upperSkyMask * 0.24, 1.0, spaceReveal) * skyDomain;
+    float structureWeight = mix(upperSkyMask * 0.30, 1.0, spaceReveal) * skyDomain;
 
-    // 2. Below-horizon twilight transition veil (STRICTLY active in Solo Gargantua mode!):
-    //    In Unified Horizon mode, the continuous terrestrial plain sits below the horizon
-    //    and the warm twilight glow naturally lights the horizon ridge.
-    //    In Solo Gargantua mode, smoothly veils the frozen twilight band outside Gargantua
-    //    so deep space spans 360 degrees seamlessly.
+    // 2. Below-horizon twilight transition veil (ONLY active in Solo Gargantua mode)
     float twilightZone = smoothstep(0.26, -0.09, dir.y);
     float soloVeil = smoothstep(0.05, 0.62, uSoloMode) * smoothstep(0.05, 0.50, uZoomOut);
     float horizonVeilAlpha = soloVeil * twilightZone * bhProtect;
 
-    // Also blend subtle deep-space structures smoothly into the dark sky via alpha
     float cosmicAlpha = clamp(
-      max(horizonVeilAlpha * 0.96, structureWeight * bhProtect * (0.28 * spaceReveal + 0.14 * starlightGlow)),
+      max(
+        horizonVeilAlpha * 0.97,
+        structureWeight * bhProtect * (0.42 * spaceReveal + 0.24 * starlightGlow + 0.14 * unresolvedDust)
+      ),
       0.0,
-      0.96
+      0.97
     );
 
     if (cosmicAlpha < 0.002) discard;
@@ -228,7 +253,7 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
     #ifdef HDR_PASS
       gl_FragColor = vec4(cosmosColor, cosmicAlpha);
     #else
-      vec3 sdr = filmicSDR(cosmosColor * 1.15) + ign(gl_FragCoord.xy) / 255.0;
+      vec3 sdr = filmicSDR(cosmosColor * 1.18) + ign(gl_FragCoord.xy) / 255.0;
       gl_FragColor = vec4(max(vec3(0.0), sdr), cosmicAlpha);
     #endif
   }
@@ -237,10 +262,11 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
 /**
  * Layer B: GPU-Instanced Multi-Layer Parallax Starfield (1 draw call per layer)
  *
- * Uses screen-aligned instanced billboard quads with:
+ * Upgraded astrograph-quality optical rendering:
  *  - Early frustum & sub-pixel culling in the vertex shader
- *  - Physically plausible blackbody spectral tints (blue-white, white, warm-white, faint amber)
- *  - Sub-pixel smooth optical PSF (Airy core + subtle halo + delicate diffraction on top beacons)
+ *  - 6-band realistic blackbody spectral tints (sapphire O/B, white A/F, ivory G, pale gold K, amber M)
+ *  - Razor-crisp diffraction-limited Airy core + silky optical halo
+ *  - Subtle 18°-rotated 4-point telescope diffraction spikes on top ~3% beacon stars
  *  - Extremely subtle atmospheric-free micro-variation
  *  - Exact analytic Gargantua shadow & accretion-disk occlusion
  */
@@ -272,16 +298,20 @@ export const starfieldVertexShader = /* glsl */ `
 
   ${SHARED_COSMOS_GLSL}
 
-  // Restrained astronomical blackbody color temperature mapping
+  // Physically calibrated 6-band stellar blackbody color temperature mapping
   vec3 stellarBlackbody(float temp) {
-    vec3 faintAmber = vec3(1.00, 0.80, 0.62);
-    vec3 warmWhite  = vec3(1.00, 0.94, 0.86);
-    vec3 pureWhite  = vec3(0.95, 0.97, 1.00);
-    vec3 iceBlue    = vec3(0.74, 0.86, 1.00);
+    vec3 deepAmber  = vec3(1.00, 0.72, 0.48);
+    vec3 paleGold   = vec3(1.00, 0.86, 0.68);
+    vec3 warmIvory  = vec3(1.00, 0.95, 0.88);
+    vec3 pureWhite  = vec3(0.96, 0.98, 1.00);
+    vec3 coolSilver = vec3(0.80, 0.90, 1.00);
+    vec3 sapphire   = vec3(0.64, 0.81, 1.00);
 
-    vec3 c = mix(faintAmber, warmWhite, smoothstep(0.0, 0.32, temp));
-    c = mix(c, pureWhite, smoothstep(0.32, 0.68, temp));
-    c = mix(c, iceBlue, smoothstep(0.68, 1.0, temp));
+    vec3 c = mix(deepAmber, paleGold, smoothstep(0.00, 0.18, temp));
+    c = mix(c, warmIvory, smoothstep(0.18, 0.42, temp));
+    c = mix(c, pureWhite, smoothstep(0.42, 0.66, temp));
+    c = mix(c, coolSilver, smoothstep(0.66, 0.86, temp));
+    c = mix(c, sapphire, smoothstep(0.86, 1.00, temp));
     return c;
   }
 
@@ -290,7 +320,6 @@ export const starfieldVertexShader = /* glsl */ `
     float starDist = length(toStar);
     vec3 eyeRay = toStar / max(starDist, 0.001);
 
-    // Project star center first for fast early frustum culling
     vec4 clipCenter = projectionMatrix * viewMatrix * vec4(aWorldPos, 1.0);
     if (clipCenter.w <= 0.05) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -302,7 +331,6 @@ export const starfieldVertexShader = /* glsl */ `
       return;
     }
 
-    // Check analytic Gargantua occlusion ONLY for stars behind the black hole distance
     float bhDist = length(uBlackHolePos - cameraPosition);
     float occlusion = 1.0;
     if (starDist > bhDist - uBlackHoleScale * 2.5) {
@@ -316,17 +344,12 @@ export const starfieldVertexShader = /* glsl */ `
       occlusion = mask.fullClear;
     }
 
-    // Smooth visibility progression:
-    //  - At zoom=0: restrained in upper dark twilight sky.
-    //  - In Unified Horizon zoom-out: brilliant deep-space field across the sky above the horizon.
-    //  - In Solo Gargantua mode: full 360-degree astronomical depth above and below Gargantua.
-    float skyFade = smoothstep(-0.04, 0.34, eyeRay.y);
-    float unifiedHorizonMask = smoothstep(-0.01, 0.14, eyeRay.y);
+    float skyFade = smoothstep(-0.04, 0.30, eyeRay.y);
+    float unifiedHorizonMask = smoothstep(-0.01, 0.12, eyeRay.y);
     float zoomReveal = smoothstep(uLayerRevealMin, uLayerRevealMax, uZoomOut);
     float fullSkyFactor = mix(unifiedHorizonMask, 1.0, smoothstep(0.10, 0.72, uSoloMode));
     float envVisibility = mix(uBaseVisibility * skyFade, fullSkyFactor, zoomReveal);
 
-    // Soft near-field fade so nearby stars never clip abruptly
     float nearFade = smoothstep(55.0, 130.0, starDist);
 
     float mag = aMeta.x;
@@ -334,24 +357,22 @@ export const starfieldVertexShader = /* glsl */ `
     float sizeAttr = aMeta.z;
     float seed = aMeta.w;
 
-    // Atmospheric-free micro-variation (ultra-subtle ±3.5% optical sensor shimmer)
+    // Subtle atmospheric-free optical sensor micro-variation (±3%)
     float shimmer = uReducedMotion > 0.5
       ? 1.0
-      : 0.965 + 0.035 * sin(uTime * (0.45 + fract(seed * 7.13) * 0.95) + seed * 19.3);
+      : 0.97 + 0.03 * sin(uTime * (0.42 + fract(seed * 7.13) * 0.90) + seed * 19.3);
 
-    // Physically plausible luminosity curve: many dim stars, few crisp bright stars
-    float lum = (0.055 + pow(max(0.0001, mag), 2.35) * 1.45) * shimmer * occlusion * envVisibility * nearFade;
+    // High-dynamic-range astronomical luminosity: crisp dim pinpricks + radiant HDR beacons
+    float lum = (0.075 + pow(max(0.0001, mag), 2.15) * 2.05) * shimmer * occlusion * envVisibility * nearFade;
 
     if (lum < 0.0035) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
 
-    // Apparent pixel radius: subtle distance perspective on closer layers + magnitude scaling
     float distFactor = mix(1.0, clamp(420.0 / max(starDist, 90.0), 0.72, 1.55), uParallaxStrength);
-    float pixelRadius = clamp(sizeAttr * uSizeMultiplier * distFactor * (0.78 + 0.34 * uZoomOut), 0.95, 6.2);
-    // Billboard half-extent in pixels (extra margin for smooth optical PSF tail)
-    float halfExtentPx = pixelRadius * (1.85 + mag * 1.25) * uPixelRatio;
+    float pixelRadius = clamp(sizeAttr * uSizeMultiplier * distFactor * (0.84 + 0.28 * uZoomOut), 0.92, 6.8);
+    float halfExtentPx = pixelRadius * (1.85 + mag * 1.65) * uPixelRatio;
 
     vec2 offsetNdc = (aCorner * halfExtentPx * 2.0) / max(uResolution, vec2(1.0));
     gl_Position = vec4(clipCenter.xy + offsetNdc * clipCenter.w, clipCenter.z, clipCenter.w);
@@ -379,26 +400,27 @@ export const starfieldFragmentShader = /* glsl */ `
     float r2 = dot(vUv, vUv);
     if (r2 > 1.0) discard;
 
-    // Diffraction-limited pinpoint core + soft optical scatter halo
-    float core = exp(-r2 * mix(26.0, 16.0, vMagnitude));
-    float halo = exp(-r2 * 4.4) * (0.08 + 0.20 * vMagnitude);
+    // Razor-crisp diffraction-limited pinpoint core + soft optical scatter aura
+    float core = exp(-r2 * mix(34.0, 19.0, vMagnitude));
+    float midGlow = exp(-r2 * 6.8) * (0.10 + 0.24 * vMagnitude);
+    float outerAura = exp(-r2 * 2.9) * 0.06 * sqrDS(vMagnitude);
 
-    // Extremely delicate space-telescope optical cross glint ONLY on rarest top stars
-    float glintMask = smoothstep(0.84, 1.0, vMagnitude) * uEnableDiffraction;
-    float spikeX = exp(-abs(vUv.y) * 26.0) * exp(-abs(vUv.x) * 3.8);
-    float spikeY = exp(-abs(vUv.x) * 26.0) * exp(-abs(vUv.y) * 3.8);
-    float spikes = (spikeX + spikeY) * 0.26 * glintMask;
+    // Delicate 18°-rotated 4-point space-telescope diffraction cross ONLY on rarest beacons
+    float glintMask = smoothstep(0.76, 1.0, vMagnitude) * uEnableDiffraction;
+    vec2 sp = vec2(0.9511 * vUv.x - 0.3090 * vUv.y, 0.3090 * vUv.x + 0.9511 * vUv.y);
+    float spikeA = exp(-abs(sp.y) * 32.0) * exp(-abs(sp.x) * 3.4);
+    float spikeB = exp(-abs(sp.x) * 32.0) * exp(-abs(sp.y) * 3.4);
+    float spikes = (spikeA + spikeB) * 0.34 * glintMask;
 
-    float profile = core + halo + spikes;
-    // Slight hot-core desaturation toward crisp white at peak intensity
-    vec3 starTint = mix(vColor, vec3(1.0), core * 0.42 * vMagnitude);
+    float profile = core + midGlow + outerAura + spikes;
+    // White-hot saturated core transitioning smoothly to true blackbody halo color
+    vec3 starTint = mix(vColor, vec3(1.0), core * (0.35 + 0.45 * vMagnitude));
     vec3 col = starTint * vBrightness * profile;
 
     #ifdef HDR_PASS
       gl_FragColor = vec4(col, 1.0);
     #else
-      // Additive SDR matched softly to the ACES curve
-      gl_FragColor = vec4(filmicSDR(col * 1.12), 1.0);
+      gl_FragColor = vec4(filmicSDR(col * 1.16), 1.0);
     #endif
   }
 `;
@@ -406,8 +428,10 @@ export const starfieldFragmentShader = /* glsl */ `
 /**
  * Layer C: Ultra-Distant Faint Astronomical Galaxies (1 draw call, renderOrder = 2)
  *
- * Subtle tilted elliptical & spiral silhouettes at extreme depth, visible as
- * quiet cosmological discoveries as the camera pulls back into deep space.
+ * Three subtle, scientifically inspired deep-field morphologies:
+ *  - Soft elliptical galaxies (de Vaucouleurs bulge + halo)
+ *  - Inclined edge-on disk galaxies with subtle dark equatorial dust lane
+ *  - Grand-design inclined spirals with warm golden core & cool silver outer arms
  */
 export const distantGalaxiesVertexShader = /* glsl */ `
   attribute vec2 aCorner;
@@ -416,6 +440,7 @@ export const distantGalaxiesVertexShader = /* glsl */ `
   attribute vec4 aGalaxyTint; // rgb = tint, a = luminosity
 
   uniform float uZoomOut;
+  uniform float uSoloMode;
   uniform float uBlackHoleScale;
   uniform float uDiskOuter;
   uniform mat4 uBlackHoleInvMatrix;
@@ -428,13 +453,19 @@ export const distantGalaxiesVertexShader = /* glsl */ `
   ${SHARED_COSMOS_GLSL}
 
   void main() {
-    float reveal = smoothstep(0.18, 0.78, uZoomOut);
+    float reveal = smoothstep(0.10, 0.62, uZoomOut);
     if (reveal < 0.005) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
 
     vec3 eyeRay = normalize(aWorldPos - cameraPosition);
+    float skyMask = mix(smoothstep(0.02, 0.16, eyeRay.y), 1.0, smoothstep(0.10, 0.70, uSoloMode));
+    if (skyMask < 0.01) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+
     GargantuaMask mask = evalGargantuaMask(
       eyeRay,
       cameraPosition,
@@ -448,7 +479,6 @@ export const distantGalaxiesVertexShader = /* glsl */ `
       return;
     }
 
-    // Camera-aligned billboard in world space so distant galaxies scale naturally with FOV
     vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     float size = aGalaxyMeta.x;
@@ -458,7 +488,7 @@ export const distantGalaxiesVertexShader = /* glsl */ `
     vUv = aCorner;
     vMeta = aGalaxyMeta;
     vColor = aGalaxyTint.rgb;
-    vLum = aGalaxyTint.a * reveal * occ;
+    vLum = aGalaxyTint.a * reveal * occ * skyMask;
   }
 `;
 
@@ -476,28 +506,41 @@ export const distantGalaxiesFragmentShader = /* glsl */ `
     float ca = cos(vMeta.z);
     float sa = sin(vMeta.z);
     vec2 rot = vec2(ca * vUv.x - sa * vUv.y, sa * vUv.x + ca * vUv.y);
-    // Squash minor axis for natural cosmological inclination
-    vec2 disk = vec2(rot.x, rot.y / max(0.18, vMeta.y));
+    vec2 disk = vec2(rot.x, rot.y / max(0.16, vMeta.y));
     float r = length(disk);
     if (r > 1.0) discard;
 
-    // Soft de Vaucouleurs-like bulge + exponential disk falloff
-    float bulge = exp(-r * r * 14.0) * 0.85;
-    float halo = exp(-r * 3.8) * (1.0 - smoothstep(0.65, 1.0, r)) * 0.48;
+    float bulge = exp(-r * r * 18.0) * 0.95;
+    float halo = exp(-r * 3.6) * (1.0 - smoothstep(0.62, 1.0, r)) * 0.56;
 
-    // Delicate spiral-arm density hint on ~50% of galaxies (never cartoonish)
-    float isSpiral = smoothstep(0.45, 0.65, vMeta.w);
+    // Morphological variety: elliptical (w < 0.34), edge-on dust lane (0.34..0.68), spiral (> 0.68)
+    float isDustDisk = smoothstep(0.30, 0.42, vMeta.w) * (1.0 - smoothstep(0.62, 0.72, vMeta.w));
+    float isSpiral = smoothstep(0.64, 0.76, vMeta.w);
+
+    // Subtle dark equatorial dust lane across edge-on disk galaxies
+    float dustLane = exp(-sqrDS((rot.y + 0.015) / max(0.032, vMeta.y * 0.18)))
+                   * smoothstep(0.08, 0.28, abs(rot.x))
+                   * (1.0 - smoothstep(0.70, 0.96, abs(rot.x)));
+    float dustCut = 1.0 - isDustDisk * dustLane * 0.65;
+
+    // Delicate logarithmic 2-arm spiral modulation
     float angle = atan(disk.y, disk.x);
-    float spiral = 0.72 + 0.28 * cos(2.0 * angle - r * 7.5 + vMeta.w * 6.2831);
-    float profile = bulge + halo * mix(1.0, spiral, isSpiral);
+    float logR = log(max(0.04, r));
+    float arms = 0.68 + 0.32 * cos(2.0 * angle - logR * 5.2 + vMeta.w * 6.2831);
+    float spiralDisk = halo * mix(1.0, arms, isSpiral);
 
-    vec3 coreTint = mix(vColor, vec3(1.0, 0.96, 0.90), bulge * 0.55);
-    vec3 col = coreTint * vLum * profile;
+    float profile = (bulge + spiralDisk) * dustCut;
+
+    // Subtle astrophysical color gradient: warm golden-ivory core, cooler silver-blue outer disk
+    vec3 warmCore = vec3(1.0, 0.92, 0.80);
+    vec3 coolOuter = mix(vColor, vec3(0.76, 0.85, 0.98), 0.38);
+    vec3 tint = mix(coolOuter, warmCore, smoothstep(0.45, 0.0, r) * 0.72);
+    vec3 col = tint * vLum * profile;
 
     #ifdef HDR_PASS
       gl_FragColor = vec4(col, 1.0);
     #else
-      gl_FragColor = vec4(filmicSDR(col * 1.15), 1.0);
+      gl_FragColor = vec4(filmicSDR(col * 1.18), 1.0);
     #endif
   }
 `;

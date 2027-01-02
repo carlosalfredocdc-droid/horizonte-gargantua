@@ -5,27 +5,27 @@
 
 export const DEEP_SPACE_PROFILES = {
   high: {
-    distantStarCount: 5400,
-    intermediateStarCount: 2200,
-    nearbyStarCount: 680,
-    distantGalaxyCount: 26,
-    starSizeScale: 1.0,
+    distantStarCount: 8200,
+    intermediateStarCount: 3200,
+    nearbyStarCount: 1100,
+    distantGalaxyCount: 42,
+    starSizeScale: 1.04,
     enableDiffractionGlint: 1.0,
   },
   mobile: {
-    distantStarCount: 2400,
-    intermediateStarCount: 1050,
-    nearbyStarCount: 340,
-    distantGalaxyCount: 14,
-    starSizeScale: 1.15,
-    enableDiffractionGlint: 0.65,
+    distantStarCount: 3600,
+    intermediateStarCount: 1450,
+    nearbyStarCount: 480,
+    distantGalaxyCount: 20,
+    starSizeScale: 1.16,
+    enableDiffractionGlint: 0.72,
   },
 };
 
 /**
  * Galactic coordinate frame tilted organically across the sky so the
- * faint Milky Way-like band and stellar density gradient sweep diagonally
- * across the cosmos without aligning with screen axes or Gargantua's disk.
+ * Milky Way star-cloud band, dark dust rifts, and stellar density gradient
+ * sweep cinematically across the deep-space dome.
  */
 export const GALACTIC_FRAME = {
   normal: [0.34, 0.78, 0.525],
@@ -35,60 +35,62 @@ export const GALACTIC_FRAME = {
 /**
  * Non-invasive camera zoom-out extension parameters.
  *
- * Supports two seamless framing modes without touching Gargantua's shaders:
- *  - Unified Horizon Zoom-Out (`solo = 0`): pulls back the entire perspective
- *    together (Gargantua + Earth horizon/farmhouse/pickup/windmill shrink in sync
- *    while deep space expands above and around them).
- *  - Full Solo Gargantua (`solo = 1`): centers Gargantua completely in 360° deep
- *    space while smoothly receding the terrestrial horizon out of view.
+ * Two distinct, mathematically bounded trajectories:
+ *  1. Unified Horizon Zoom-Out (`solo = 0`, controlled by scroll/pinch/slider):
+ *     Calibrated to the cinematic 2-tap wide-angle sweet spot (46° -> 70° desktop,
+ *     62° -> 80° mobile) so Gargantua stays monumental, the farmhouse/pickup/windmill
+ *     remain crisp and legible on the expanded backlit prairie, and deep space opens
+ *     wide across the sky.
+ *  2. Full Solo Gargantua (`solo = 1`, triggered via "Ver Gargantua completo"):
+ *     Pulls out further (to 105° desktop / 108° mobile), centers Gargantua in 360°
+ *     deep space, and smoothly dissolves the terrestrial foreground.
  *
- * All trajectories are mathematically verified to:
- *  - Remain strictly inside BlackHole's BackSide bounding sphere (R_sphere = 153.72).
- *  - Never cross BlackHole's internal `cameraPosition.z > 30` branch boundary.
- *  - Keep the observer cleanly above Gargantua's equatorial disk plane (er.y > 0).
- *  - Preserve 100% bit-identical camera state when zoom === 0.
+ * All trajectories remain strictly inside BlackHole's BackSide sphere (R = 153.72),
+ * never cross `cameraPosition.z = 30`, and stay cleanly above the disk plane (er.y > 0).
  */
 export const ZOOM_CAMERA_EXTENSION = {
   farPlane: 5000,
-  damping: 3.1,
-  soloDamping: 2.8,
+  damping: 3.2,
+  soloDamping: 2.7,
   panDamping: 3.4,
-  wheelSensitivity: 0.00058,
-  pinchSensitivity: 0.0032,
-  keyStep: 0.14,
+  wheelSensitivity: 0.00105,
+  pinchSensitivity: 0.0052,
+  keyStep: 0.25,
   desktop: {
-    maxPosition: [-60, 15.5, 29.4],
-    // Unified mode: Gargantua's lower arch kisses the receding horizon (~72.5% screen Y)
-    maxLookAtHorizon: [24, 42.0, -74],
-    maxFovHorizon: 102,
-    // Solo mode ("Ver Gargantua completo"): Gargantua centered in full 360° deep space
-    maxLookAt: [22, 8.5, -74],
+    // Unified Horizon Zoom-Out max (exact cinematic 2-tap sweet spot)
+    maxPositionHorizon: [-26.0, 6.8, 26.8],
+    maxLookAtHorizon: [14.0, 17.5, -62.0],
+    maxFovHorizon: 70,
+    // Full Solo Gargantua ("Ver Gargantua completo")
+    maxPosition: [-60.0, 15.5, 29.4],
+    maxLookAt: [22.0, 8.5, -74.0],
     maxFov: 105,
-    maxParallaxX: 4.4,
-    maxParallaxY: 2.4,
-    maxLookParallaxX: 4.8,
-    maxLookParallaxY: 2.8,
-    maxPanX: 16.0,
-    maxPanY: 9.5,
+    maxParallaxX: 3.2,
+    maxParallaxY: 1.8,
+    maxLookParallaxX: 3.6,
+    maxLookParallaxY: 2.2,
+    maxPanX: 14.0,
+    maxPanY: 8.5,
   },
   mobile: {
-    maxPosition: [-22, 11.5, 58.0],
-    maxLookAtHorizon: [24, 46.0, -74],
-    maxFovHorizon: 104,
-    maxLookAt: [22, 8.5, -74],
+    maxPositionHorizon: [-10.0, 5.4, 46.0],
+    maxLookAtHorizon: [16.0, 20.0, -62.0],
+    maxFovHorizon: 80,
+    maxPosition: [-22.0, 11.5, 58.0],
+    maxLookAt: [22.0, 8.5, -74.0],
     maxFov: 108,
-    maxParallaxX: 3.0,
-    maxParallaxY: 1.7,
-    maxLookParallaxX: 3.8,
-    maxLookParallaxY: 2.2,
-    maxPanX: 12.0,
-    maxPanY: 7.5,
+    maxParallaxX: 2.4,
+    maxParallaxY: 1.4,
+    maxLookParallaxX: 3.0,
+    maxLookParallaxY: 1.9,
+    maxPanX: 11.0,
+    maxPanY: 6.8,
   },
 };
 
 /**
  * Mutable ref state shared between camera controls, deep-space layers,
- * and the synchronized terrestrial horizon layer — zero per-frame React re-renders.
+ * and the synchronized terrestrial horizon + expanded prairie layers.
  */
 export function createDeepSpaceState() {
   return {

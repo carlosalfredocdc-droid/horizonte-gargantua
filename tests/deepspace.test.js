@@ -101,20 +101,23 @@ test('Extended zoom-out camera stays inside Gargantua bounding sphere with zero 
     const ext = ZOOM_CAMERA_EXTENSION[mode];
     const baseWide = base.basePosition[2] > 30;
 
-    for (let step = 0; step <= 20; step++) {
-      const t = step / 20;
-      const x = THREE.MathUtils.lerp(base.basePosition[0], ext.maxPosition[0], t);
-      const y = THREE.MathUtils.lerp(base.basePosition[1], ext.maxPosition[1], t);
-      const z = THREE.MathUtils.lerp(base.basePosition[2], ext.maxPosition[2], t);
+    for (const targetKey of ['maxPositionHorizon', 'maxPosition']) {
+      const targetPos = ext[targetKey];
+      for (let step = 0; step <= 20; step++) {
+        const t = step / 20;
+        const x = THREE.MathUtils.lerp(base.basePosition[0], targetPos[0], t);
+        const y = THREE.MathUtils.lerp(base.basePosition[1], targetPos[1], t);
+        const z = THREE.MathUtils.lerp(base.basePosition[2], targetPos[2], t);
 
-      assert.equal(z > 30, baseWide, `${mode} zoom step ${t} must not cross wideLens z=30 boundary`);
+        assert.equal(z > 30, baseWide, `${mode} ${targetKey} step ${t} must not cross wideLens z=30`);
 
-      const p = new THREE.Vector3(x, y, z);
-      const dist = p.distanceTo(bhPos);
-      assert.ok(dist < sphereR - 10, `${mode} zoom step ${t} must stay inside BlackHole sphere (${dist} < ${sphereR})`);
+        const p = new THREE.Vector3(x, y, z);
+        const dist = p.distanceTo(bhPos);
+        assert.ok(dist < sphereR - 10, `${mode} ${targetKey} step ${t} must stay inside BlackHole sphere (${dist} < ${sphereR})`);
 
-      const ro = p.clone().applyMatrix4(invBhMatrix).divideScalar(BLACK_HOLE_CONFIG.scale);
-      assert.ok(ro.y > 0, `${mode} zoom step ${t} must keep observer above equatorial disk plane`);
+        const ro = p.clone().applyMatrix4(invBhMatrix).divideScalar(BLACK_HOLE_CONFIG.scale);
+        assert.ok(ro.y > 0, `${mode} ${targetKey} step ${t} must keep observer above equatorial disk plane`);
+      }
     }
   }
 });

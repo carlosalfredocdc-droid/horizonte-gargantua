@@ -267,7 +267,7 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
             className="ds-btn"
             title="Acercar (+)"
             aria-label="Acercar"
-            onClick={() => stepZoom(-0.22)}
+            onClick={() => stepZoom(-0.5)}
           >
             +
           </button>
@@ -294,7 +294,7 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
             className="ds-btn"
             title="Alejar (-)"
             aria-label="Alejar"
-            onClick={() => stepZoom(0.22)}
+            onClick={() => stepZoom(0.5)}
           >
             −
           </button>

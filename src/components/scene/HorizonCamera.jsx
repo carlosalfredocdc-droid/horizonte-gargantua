@@ -95,9 +95,15 @@ export default function HorizonCamera({ quality, pointerRef, deepSpaceRef }) {
     const breatheY = quality.prefersReducedMotion ? 0 : Math.sin(t * 0.34) * 0.14;
     const breatheX = quality.prefersReducedMotion ? 0 : Math.cos(t * 0.22) * 0.18;
 
-    const baseX = THREE.MathUtils.lerp(preset.basePosition[0], zoomExt.maxPosition[0], zEase);
-    const baseY = THREE.MathUtils.lerp(preset.basePosition[1], zoomExt.maxPosition[1], zEase);
-    const baseZ = THREE.MathUtils.lerp(preset.basePosition[2], zoomExt.maxPosition[2], zEase);
+    // Unified Zoom-Out stops cleanly at the 2-tap cinematic sweet spot (maxPositionHorizon);
+    // Solo Gargantua ("Ver Gargantua completo") pulls further out to maxPosition.
+    const targetPosX = THREE.MathUtils.lerp(zoomExt.maxPositionHorizon[0], zoomExt.maxPosition[0], soloEase);
+    const targetPosY = THREE.MathUtils.lerp(zoomExt.maxPositionHorizon[1], zoomExt.maxPosition[1], soloEase);
+    const targetPosZ = THREE.MathUtils.lerp(zoomExt.maxPositionHorizon[2], zoomExt.maxPosition[2], soloEase);
+
+    const baseX = THREE.MathUtils.lerp(preset.basePosition[0], targetPosX, zEase);
+    const baseY = THREE.MathUtils.lerp(preset.basePosition[1], targetPosY, zEase);
+    const baseZ = THREE.MathUtils.lerp(preset.basePosition[2], targetPosZ, zEase);
 
     const effParallaxX = THREE.MathUtils.lerp(preset.parallaxX, zoomExt.maxParallaxX, zEase);
     const effParallaxY = THREE.MathUtils.lerp(preset.parallaxY, zoomExt.maxParallaxY, zEase);

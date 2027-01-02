@@ -227,44 +227,15 @@ body,
   will-change: transform, opacity;
 }
 
-/* Continuous full-width backlit horizon plain extension (hidden at zoom = 0).
-   Palette matches HorizonWaterCanvas & HorizonGrassCanvas calibrated obsidian/amber tones. */
-.horizon-plain-ext {
+/* Additive full-width swaying backlit prairie & shoreline canvas (idle at zoom = 0) */
+.horizon-expanded-prairie {
   position: absolute;
-  left: -4vw;
-  right: -4vw;
-  top: 67.1%;
-  bottom: -20vh;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  left: 0;
+  width: 100%;
+  display: block;
   z-index: 0;
-  background:
-    /* Focused warm Gargantua horizon reflection directly under the bright beaming wing */
-    radial-gradient(
-      ellipse 44% 58% at 44% 0%,
-      rgba(255, 206, 118, 0.52) 0%,
-      rgba(218, 122, 34, 0.30) 24%,
-      rgba(104, 42, 11, 0.14) 52%,
-      rgba(10, 4, 2, 0) 82%
-    ),
-    /* Broad warm bronze-umber horizon glow sweeping across center */
-    radial-gradient(
-      ellipse 78% 42% at 50% 0%,
-      rgba(196, 98, 26, 0.28) 0%,
-      rgba(74, 28, 8, 0.18) 44%,
-      rgba(6, 3, 2, 0) 85%
-    ),
-    /* Smooth backlit horizon rim fading downward into velvety obsidian prairie darkness */
-    linear-gradient(
-      180deg,
-      rgba(18, 8, 3, 0) 0%,
-      rgba(56, 24, 8, 0.72) 2.2%,
-      rgba(24, 10, 4, 0.94) 8%,
-      rgba(9, 4, 2, 0.99) 26%,
-      #040201 58%,
-      #020101 100%
-    );
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Wrapper around the untouched original water/midground/grass canvases */
@@ -276,16 +247,16 @@ body,
   will-change: transform;
 }
 
-/* Soft edge feather activated only while zoomed out so borders melt into .horizon-plain-ext
-   while keeping the central farmhouse, pickup truck & windmill completely sharp */
+/* Soft edge feather activated only while zoomed out so borders melt seamlessly into
+   .horizon-expanded-prairie while keeping the farmhouse, pickup & windmill sharp */
 .horizon-earth-inner.is-zoomed {
   -webkit-mask-image:
-    linear-gradient(90deg, transparent 0%, #000 18%, #000 84%, transparent 100%),
-    linear-gradient(180deg, #000 0%, #000 83%, transparent 99%);
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, #000 0%, #000 82%, transparent 99%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(90deg, transparent 0%, #000 18%, #000 84%, transparent 100%),
-    linear-gradient(180deg, #000 0%, #000 83%, transparent 99%);
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, #000 0%, #000 82%, transparent 99%);
   mask-composite: intersect;
 }
 

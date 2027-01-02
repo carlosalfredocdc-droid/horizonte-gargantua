@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import HorizonWaterCanvas from './HorizonWaterCanvas';
 import HorizonMidgroundCanvas from './HorizonMidgroundCanvas';
 import HorizonGrassCanvas from './HorizonGrassCanvas';
+import HorizonExpandedPrairieCanvas from '../deepspace/HorizonExpandedPrairieCanvas';
 
 /**
  * Multi-plane cinematic lakeside prairie environment ("a contraluz de Gargantua").
@@ -28,7 +29,6 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
   });
   const earthLayersRef = useRef(null);
   const earthInnerRef = useRef(null);
-  const plainExtRef = useRef(null);
 
   useEffect(() => {
     let rafId = 0;
@@ -40,19 +40,18 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
     const isCompact = quality.isPortrait || quality.isMobileViewport;
 
     const tick = (now) => {
-      // Synchronize the terrestrial foreground with the 3D camera zoom-out:
-      //  - At zoom === 0: 100% untouched (scale 1, no mask, plain extension hidden).
+      // Synchronize the terrestrial foreground with the 2-tap unified zoom-out:
+      //  - At zoom === 0: 100% untouched (scale 1, no mask, expanded prairie idle).
       //  - Unified Zoom-Out (solo === 0): shrinks the farmhouse, pickup, windmill, water,
-      //    and prairie smoothly around the horizon pivot while blending seamlessly into
-      //    a continuous full-width backlit plain using our scene's exact palette.
+      //    and central grass smoothly to ~0.66x while HorizonExpandedPrairieCanvas fills
+      //    100% of the screen width and bottom depth with real swaying golden-backlit grass.
       //  - Solo Gargantua ("Ver Gargantua completo", solo -> 1): smoothly recedes and
       //    fades out the entire terrestrial layer to reveal Gargantua alone in deep space.
       const outer = earthLayersRef.current;
       const inner = earthInnerRef.current;
-      const plain = plainExtRef.current;
       const ds = deepSpaceRef?.current;
 
-      if (outer && inner && plain && ds) {
+      if (outer && inner && ds) {
         const z = ds.zoom;
         const solo = ds.solo;
         const panX = ds.panX || 0;
@@ -64,8 +63,6 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
             outer.style.transform = '';
             outer.style.visibility = 'visible';
             inner.style.transform = '';
-            plain.style.opacity = '0';
-            plain.style.visibility = 'hidden';
             if (wasMasked) {
               inner.classList.remove('is-zoomed');
               wasMasked = false;
@@ -75,30 +72,22 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
           const zEase = smoothstep01(z);
           const sEase = smoothstep01(solo);
 
-          // Perspective scale keeping farmhouse, pickup & windmill crisp and proportional to Gargantua
-          const minScale = isCompact ? 0.34 : 0.27;
+          // Calibrated to the 2-tap sweet spot: farmhouse, pickup & windmill stay crisp and legible
+          const minScale = isCompact ? 0.70 : 0.66;
           const earthScale = 1.0 - (1.0 - minScale) * zEase;
 
-          // Align scaled horizon line (~67.3% at zoom=0) smoothly to ~72.1% (kissing Gargantua's lower arch)
-          const horizonShiftVh = (isCompact ? 4.4 : 4.9) * zEase - panY * 5.2 * zEase;
-          const shiftVw = (isCompact ? -1.2 : -3.8) * zEase - panX * 6.5 * zEase;
+          // Match exact horizon shift of HorizonExpandedPrairieCanvas so grass & water connect seamlessly
+          const horizonShiftVh = (isCompact ? 1.8 : 2.2) * zEase - panY * 3.8 * zEase;
+          const shiftVw = (isCompact ? -0.8 : -2.2) * zEase - panX * 5.0 * zEase;
 
           inner.style.transform =
             `translate3d(${shiftVw.toFixed(2)}vw, ${horizonShiftVh.toFixed(2)}vh, 0) scale(${earthScale.toFixed(4)})`;
 
-          // Soft edge feather activates only while scaled down so borders melt invisibly into the plain
           const shouldMask = zEase > 0.025;
           if (shouldMask !== wasMasked) {
             inner.classList.toggle('is-zoomed', shouldMask);
             wasMasked = shouldMask;
           }
-
-          // Continuous wide backlit horizon plain filling left/right/bottom behind the scaled prairie
-          const plainOpacity = smoothstep01((zEase - 0.03) / 0.32);
-          const plainTopPct = 67.1 + horizonShiftVh;
-          plain.style.top = `${plainTopPct.toFixed(2)}%`;
-          plain.style.opacity = plainOpacity.toFixed(4);
-          plain.style.visibility = plainOpacity < 0.002 ? 'hidden' : 'visible';
 
           // In Solo Gargantua mode, smoothly recede and dissolve the entire terrestrial stage
           const soloOpacity = Math.max(0, 1 - smoothstep01(sEase));
@@ -128,9 +117,9 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
             ? 'ORBIT'
             : zNow < 0.02
               ? '2.09 M'
-              : `${(2.09 + Math.pow(zNow, 1.5) * 32.7).toFixed(1)} M`;
+              : `${(2.09 + Math.pow(zNow, 1.35) * 14.5).toFixed(1)} M`;
         const horizonLabel =
-          zNow < 0.02 ? '17.8 Rₛ' : `${(17.8 - zNow * 5.0).toFixed(1)} Rₛ`;
+          zNow < 0.02 ? '17.8 Rₛ' : `${(17.8 - zNow * (sNow > 0.5 ? 5.0 : 2.6)).toFixed(1)} Rₛ`;
 
         setHudStats({
           elapsed: `${hrs}:${mins}:${secs}`,
@@ -149,8 +138,12 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
   return (
     <div className="horizon-stage" aria-hidden="true">
       <div ref={earthLayersRef} className="horizon-earth-layers">
-        {/* Continuous full-width backlit plain extension (opacity 0 at zoom = 0) */}
-        <div ref={plainExtRef} className="horizon-plain-ext" />
+        {/* Additive full-width swaying backlit prairie & shoreline extension (idle at zoom = 0) */}
+        <HorizonExpandedPrairieCanvas
+          pointerRef={pointerRef}
+          quality={quality}
+          deepSpaceRef={deepSpaceRef}
+        />
 
         {/* Untouched original terrestrial canvases scaled smoothly around the horizon pivot */}
         <div ref={earthInnerRef} className="horizon-earth-inner">

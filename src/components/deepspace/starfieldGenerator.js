@@ -3,7 +3,7 @@ import { BLACK_HOLE_CONFIG } from '../../config/universeConfig.js';
 import { GALACTIC_FRAME } from './deepSpaceConfig.js';
 
 /**
- * High-quality deterministic PRNG (Mulberry32) avoiding LCG lattice patterns
+ * High-quality deterministic PRNG (Mulberry32) avoiding LCG lattice artifacts
  * so procedural stars show zero grid alignment or repetition.
  */
 function createRng(seed) {
@@ -60,9 +60,6 @@ function fbm3(x, y, z) {
   );
 }
 
-/**
- * Orthonormal galactic basis matching the backdrop shader's galactic plane.
- */
 function buildGalacticBasis() {
   const n = new THREE.Vector3(...GALACTIC_FRAME.normal).normalize();
   const ref = new THREE.Vector3(...GALACTIC_FRAME.coreDir).normalize();
@@ -72,35 +69,36 @@ function buildGalacticBasis() {
 }
 
 /**
- * Physically plausible stellar spectral temperature distribution (0 = cool amber/K-M,
- * 0.55 = neutral white F/G, 1.0 = subtle blue-white O/B).
- * Skewed toward realistic neutral & warm-white main-sequence stars with rare blue giants.
+ * Physically plausible 6-class blackbody stellar temperature distribution:
+ *  0.00..0.14: deep amber / ochre K-M giants
+ *  0.14..0.38: warm pale-gold / cream G-K stars
+ *  0.38..0.68: crisp pure white A-F stars
+ *  0.68..0.88: cool silver-white B-A stars
+ *  0.88..1.00: luminous sapphire-blue O-B giants (enriched in young open clusters & galactic plane)
  */
-function sampleSpectralTemp(rand, galacticWeight) {
+function sampleSpectralTemp(rand, galacticWeight, youngCluster = false) {
   const r = rand();
-  // Galactic plane hosts slightly more hot young blue-white B/A stars
-  const blueBias = galacticWeight * 0.08;
-  if (r < 0.11 + blueBias) {
-    return 0.78 + rand() * 0.22; // Subtle blue-white (B/A)
+  const blueBias = galacticWeight * 0.10 + (youngCluster ? 0.34 : 0);
+  if (r < 0.12 + blueBias) {
+    return 0.76 + rand() * 0.24;
   }
-  if (r < 0.52) {
-    return 0.46 + rand() * 0.30; // Crisp white / ivory-white (A/F)
+  if (r < 0.54) {
+    return 0.44 + rand() * 0.32;
   }
   if (r < 0.84) {
-    return 0.24 + rand() * 0.24; // Warm white / pale cream (G)
+    return 0.18 + rand() * 0.26;
   }
-  return rand() * 0.24; // Faint amber / ochre (K/M)
+  return rand() * 0.18;
 }
 
 /**
- * Power-law apparent brightness distribution: exponentially more faint stars
- * than bright beacons, mimicking astronomical star catalogues (Gaia / Hipparcos).
+ * Steep power-law apparent magnitude function mimicking Gaia/Hipparcos catalogues:
+ * vast sea of fine faint stars punctuated by rare high-contrast beacon stars.
  */
 function sampleMagnitude(rand, brightBoost = 0) {
   const u = rand();
-  // Heavy tail toward faint stars (0.08..0.38), rare bright stars (0.75..1.0)
-  const raw = Math.pow(u, 3.35);
-  return Math.min(1.0, 0.06 + raw * 0.94 + brightBoost * Math.pow(rand(), 4.5));
+  const raw = Math.pow(u, 3.25);
+  return Math.min(1.0, 0.05 + raw * 0.95 + brightBoost * Math.pow(rand(), 3.8));
 }
 
 function createUnitBillboardGeometry() {
@@ -125,7 +123,8 @@ function createUnitBillboardGeometry() {
 
 /**
  * Builds an instanced 3D stellar population with realistic galactic density
- * gradients, irregular clustering, dark-rift depletion, and true spatial depth.
+ * gradients, dark-rift depletion, open clusters (Pleiades-like associations),
+ * occasional visual binary pairs, and true astronomical depth.
  */
 export function buildStarLayerGeometry({
   count,
@@ -141,11 +140,11 @@ export function buildStarLayerGeometry({
   const rand = createRng(seed);
   const { u, v, n } = buildGalacticBasis();
 
-  // Pre-seed irregular open-cluster / association centers on the celestial sphere
+  // Pre-seed irregular open-cluster & OB-association centers
   const clusters = [];
   for (let c = 0; c < clusterCount; c++) {
     const lon = rand() * Math.PI * 2;
-    const lat = (rand() + rand() - 1.0) * 0.42;
+    const lat = (rand() + rand() - 1.0) * 0.48;
     const dir = new THREE.Vector3()
       .addScaledVector(u, Math.cos(lon) * Math.cos(lat))
       .addScaledVector(v, Math.sin(lon) * Math.cos(lat))
@@ -153,13 +152,12 @@ export function buildStarLayerGeometry({
       .normalize();
     clusters.push({
       dir,
-      spread: 0.045 + rand() * 0.11,
-      radiusBias: rand(),
+      spread: 0.028 + rand() * 0.085,
+      young: rand() < 0.55,
     });
   }
 
   const worldPos = new Float32Array(count * 3);
-  // Packed vec4: (luminosity, spectralTemp, apparentSize, twinkleSeed)
   const meta = new Float32Array(count * 4);
 
   const bhPos = new THREE.Vector3(...BLACK_HOLE_CONFIG.position);
@@ -169,18 +167,32 @@ export function buildStarLayerGeometry({
 
   let written = 0;
   let attempts = 0;
-  const maxAttempts = count * 8;
+  const maxAttempts = count * 9;
+
+  const pushStar = (starPos, mag, temp, size) => {
+    if (written >= count) return;
+    const i3 = written * 3;
+    worldPos[i3] = starPos.x;
+    worldPos[i3 + 1] = starPos.y;
+    worldPos[i3 + 2] = starPos.z;
+
+    const i4 = written * 4;
+    meta[i4] = mag;
+    meta[i4 + 1] = temp;
+    meta[i4 + 2] = size;
+    meta[i4 + 3] = rand() * 6.2831853;
+    written++;
+  };
 
   while (written < count && attempts < maxAttempts) {
     attempts++;
 
     const modeRoll = rand();
     let galacticWeight = 0;
+    let isYoungCluster = false;
 
     if (modeRoll < galacticFraction) {
-      // Concentrated toward the tilted galactic plane with organic Gaussian-like spread
       const lon = rand() * Math.PI * 2;
-      // Box-Muller-like irregular latitude concentration
       const gLat = (rand() + rand() + rand() - 1.5) * galacticSpread;
       const cosLat = Math.cos(gLat);
       dir
@@ -190,66 +202,64 @@ export function buildStarLayerGeometry({
         .addScaledVector(n, Math.sin(gLat))
         .normalize();
 
-      // Irregular galactic density & dark dust rift rejection
-      const density = fbm3(dir.x * 3.4, dir.y * 3.4, dir.z * 3.4);
-      const rift = Math.abs(gLat) < 0.075 ? smooth3(dir.x * 7.5 + 3.1, dir.y * 7.5, dir.z * 7.5 - 2.4) : 1.0;
-      if (rand() > 0.28 + density * 0.85 * (0.45 + 0.55 * rift)) continue;
+      const density = fbm3(dir.x * 3.6, dir.y * 3.6, dir.z * 3.6);
+      const rift =
+        Math.abs(gLat) < 0.08
+          ? smooth3(dir.x * 7.8 + 3.1, dir.y * 7.8, dir.z * 7.8 - 2.4)
+          : 1.0;
+      if (rand() > 0.24 + density * 0.88 * (0.40 + 0.60 * rift)) continue;
       galacticWeight = Math.max(0, 1.0 - Math.abs(gLat) / (galacticSpread * 1.4));
-    } else if (clusters.length > 0 && modeRoll < galacticFraction + 0.14) {
-      // Subtle irregular stellar association / open-cluster enhancement
+    } else if (clusters.length > 0 && modeRoll < galacticFraction + 0.17) {
       const cl = clusters[Math.floor(rand() * clusters.length)];
-      const spread = cl.spread;
+      // Concentrated cluster core with softer outer halo
+      const coreSpread = cl.spread * (rand() < 0.55 ? 0.45 : 1.0);
       dir
         .copy(cl.dir)
         .add(
           new THREE.Vector3(
-            (rand() + rand() - 1.0) * spread,
-            (rand() + rand() - 1.0) * spread,
-            (rand() + rand() - 1.0) * spread
+            (rand() + rand() - 1.0) * coreSpread,
+            (rand() + rand() - 1.0) * coreSpread,
+            (rand() + rand() - 1.0) * coreSpread
           )
         )
         .normalize();
-      galacticWeight = 0.45;
+      galacticWeight = 0.52;
+      isYoungCluster = cl.young;
     } else {
-      // Isotropic deep-field halo stars with gentle large-scale density modulation
       const z = rand() * 2 - 1;
       const phi = rand() * Math.PI * 2;
       const rXY = Math.sqrt(Math.max(0, 1 - z * z));
       dir.set(rXY * Math.cos(phi), z, rXY * Math.sin(phi));
-      const fieldDensity = smooth3(dir.x * 2.1 + 5.2, dir.y * 2.1 - 3.7, dir.z * 2.1 + 1.9);
-      if (rand() > 0.42 + fieldDensity * 0.65) continue;
+      const fieldDensity = smooth3(dir.x * 2.2 + 5.2, dir.y * 2.2 - 3.7, dir.z * 2.2 + 1.9);
+      if (rand() > 0.40 + fieldDensity * 0.68) continue;
     }
 
-    // Volume-weighted radial distribution inside the spherical shell
     const tR = Math.cbrt(rand());
     const radius = minRadius + tR * (maxRadius - minRadius);
-
-    // Anchor shells around the Gargantua system center so zoom-out parallax is balanced
     pos.copy(bhPos).addScaledVector(dir, radius);
 
-    // Keep nearby stars safely outside the camera travel corridor and immediate BH silhouette
     if (avoidCorridor) {
       if (pos.distanceTo(camOrigin) < 115) continue;
       if (pos.distanceTo(bhPos) < 175) continue;
     }
 
-    const mag = sampleMagnitude(rand, galacticWeight * 0.08);
-    const temp = sampleSpectralTemp(rand, galacticWeight);
-    // Apparent size scales with magnitude and subtle per-star optical variation
-    const size = baseSize * (0.48 + Math.pow(mag, 0.72) * 1.65) * (0.82 + rand() * 0.36);
+    const mag = sampleMagnitude(rand, galacticWeight * 0.09 + (isYoungCluster ? 0.10 : 0));
+    const temp = sampleSpectralTemp(rand, galacticWeight, isYoungCluster);
+    const size = baseSize * (0.44 + Math.pow(mag, 0.78) * 1.72) * (0.80 + rand() * 0.38);
 
-    const i3 = written * 3;
-    worldPos[i3] = pos.x;
-    worldPos[i3 + 1] = pos.y;
-    worldPos[i3 + 2] = pos.z;
+    pushStar(pos, mag, temp, size);
 
-    const i4 = written * 4;
-    meta[i4] = mag;
-    meta[i4 + 1] = temp;
-    meta[i4 + 2] = size;
-    meta[i4 + 3] = rand() * 6.2831853;
-
-    written++;
+    // Subtle astronomical visual binary / companion star (~2.5% of bright stars)
+    if (mag > 0.62 && written < count && rand() < 0.09) {
+      const sep = radius * (0.0022 + rand() * 0.0045);
+      const compPos = pos.clone().add(
+        new THREE.Vector3((rand() - 0.5) * sep, (rand() - 0.5) * sep, (rand() - 0.5) * sep)
+      );
+      const compMag = Math.max(0.14, mag * (0.38 + rand() * 0.36));
+      const compTemp = Math.max(0, Math.min(1, temp + (rand() - 0.5) * 0.35));
+      const compSize = baseSize * (0.42 + Math.pow(compMag, 0.78) * 1.45);
+      pushStar(compPos, compMag, compTemp, compSize);
+    }
   }
 
   const geo = createUnitBillboardGeometry();
@@ -261,8 +271,8 @@ export function buildStarLayerGeometry({
 }
 
 /**
- * Generates an instanced layer of ultra-distant, restrained astronomical galaxies
- * (faint tilted ellipticals and spirals) placed near the outer celestial shell.
+ * Generates an instanced layer of ultra-distant, restrained astronomical galaxies:
+ * inclined spirals, edge-on dust-lane disks, and distant ellipticals.
  */
 export function buildDistantGalaxiesGeometry({ count, minRadius, maxRadius, seed }) {
   const rand = createRng(seed);
@@ -270,7 +280,7 @@ export function buildDistantGalaxiesGeometry({ count, minRadius, maxRadius, seed
   const bhPos = new THREE.Vector3(...BLACK_HOLE_CONFIG.position);
 
   const worldPos = new Float32Array(count * 3);
-  // aGalaxyMeta: (angularSize, axisRatio/tilt, rotationAngle, styleSeed)
+  // aGalaxyMeta: (worldSize, axisRatio/tilt, positionAngle, morphTypeSeed)
   const galaxyMeta = new Float32Array(count * 4);
   // aGalaxyTint: (r, g, b, luminosity)
   const galaxyTint = new Float32Array(count * 4);
@@ -280,15 +290,15 @@ export function buildDistantGalaxiesGeometry({ count, minRadius, maxRadius, seed
   let written = 0;
   let attempts = 0;
 
-  while (written < count && attempts < count * 12) {
+  while (written < count && attempts < count * 14) {
     attempts++;
     const z = rand() * 2 - 1;
     const phi = rand() * Math.PI * 2;
     const rXY = Math.sqrt(Math.max(0, 1 - z * z));
     dir.set(rXY * Math.cos(phi), z, rXY * Math.sin(phi));
 
-    // Distant galaxies are clearest outside the densest dust lane of the local galactic plane
-    if (Math.abs(dir.dot(n)) < 0.14) continue;
+    // Extragalactic objects appear clearest away from the local galactic dust plane
+    if (Math.abs(dir.dot(n)) < 0.12) continue;
 
     const radius = minRadius + rand() * (maxRadius - minRadius);
     pos.copy(bhPos).addScaledVector(dir, radius);
@@ -299,17 +309,16 @@ export function buildDistantGalaxiesGeometry({ count, minRadius, maxRadius, seed
     worldPos[i3 + 2] = pos.z;
 
     const i4 = written * 4;
-    galaxyMeta[i4] = 32.0 + Math.pow(rand(), 1.8) * 68.0; // World billboard size at ~2600 distance
-    galaxyMeta[i4 + 1] = 0.22 + rand() * 0.56;           // Inclination axis ratio
-    galaxyMeta[i4 + 2] = rand() * Math.PI;               // Position angle on sky
-    galaxyMeta[i4 + 3] = rand();                         // Morphological seed (elliptical vs faint spiral)
+    galaxyMeta[i4] = 36.0 + Math.pow(rand(), 1.65) * 86.0;
+    galaxyMeta[i4 + 1] = 0.18 + rand() * 0.60;
+    galaxyMeta[i4 + 2] = rand() * Math.PI;
+    galaxyMeta[i4 + 3] = rand(); // 0..0.33 elliptical, 0.33..0.68 edge-on dust disk, 0.68..1.0 faint spiral
 
-    // Ultra-restrained desaturated astronomical tints (warm ivory core or pale cool-silver)
     const warmth = rand();
-    const r = 0.72 + warmth * 0.24;
-    const g = 0.74 + warmth * 0.14;
-    const b = 0.88 - warmth * 0.18;
-    const lum = 0.045 + Math.pow(rand(), 2.2) * 0.095;
+    const r = 0.74 + warmth * 0.24;
+    const g = 0.76 + warmth * 0.14;
+    const b = 0.92 - warmth * 0.20;
+    const lum = 0.065 + Math.pow(rand(), 2.0) * 0.135;
 
     galaxyTint[i4] = r;
     galaxyTint[i4 + 1] = g;
