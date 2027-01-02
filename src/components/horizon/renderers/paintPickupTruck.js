@@ -146,87 +146,81 @@ export function paintCinematicPickup(ctx) {
   traceTruckBodyPath(ctx);
   ctx.clip();
 
-  // Base dark automotive paint (deep metallic bronze-charcoal reflecting sky above & dark ground below)
+  // Predominantly dark obsidian-bronze automotive silhouette (horizon reflects sharply only on upper shoulder crease!)
   const bodyGrad = ctx.createLinearGradient(0, 2, 0, 41);
-  bodyGrad.addColorStop(0, '#3a1e0e');     // Warm sky reflection on cab roof crown
-  bodyGrad.addColorStop(0.24, '#1b0d07');  // Upper pillars
-  bodyGrad.addColorStop(0.44, '#442310');  // Bright sculpted shoulder crease catching horizon!
-  bodyGrad.addColorStop(0.56, '#140a05');  // Dark lower flank reflecting earth
-  bodyGrad.addColorStop(0.84, '#090403');  // Lower rocker panel shadow
-  bodyGrad.addColorStop(1, '#1c0e07');     // Subtle warm ground bounce along rocker edge
+  bodyGrad.addColorStop(0, '#1e0f07');     // Subtle sky reflection on cab roof crown
+  bodyGrad.addColorStop(0.24, '#0c0603');  // Deep upper pillars
+  bodyGrad.addColorStop(0.44, '#241108');  // Narrow sculpted shoulder crease
+  bodyGrad.addColorStop(0.54, '#080402');  // Deep lower flank reflecting dark earth
+  bodyGrad.addColorStop(0.86, '#040201');  // Obsidian rocker panel shadow
+  bodyGrad.addColorStop(1, '#0e0603');     // Faint ground edge bounce
   ctx.fillStyle = bodyGrad;
   ctx.fillRect(0, 0, 160, 45);
 
-  // Horizontal directional shading (brighter golden wrap on left hood/fender facing Gargantua)
-  const hoodWrap = ctx.createLinearGradient(4, 18, 152, 24);
-  hoodWrap.addColorStop(0, 'rgba(255, 186, 94, 0.28)');
-  hoodWrap.addColorStop(0.32, 'rgba(235, 144, 58, 0.14)');
-  hoodWrap.addColorStop(0.70, 'rgba(120, 56, 18, 0.04)');
-  hoodWrap.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+  // Restrained localized golden grazing wrap on far-left hood nose only
+  const hoodWrap = ctx.createLinearGradient(4, 18, 92, 24);
+  hoodWrap.addColorStop(0, 'rgba(255, 186, 94, 0.14)');
+  hoodWrap.addColorStop(0.38, 'rgba(218, 124, 42, 0.04)');
+  hoodWrap.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = hoodWrap;
   ctx.fillRect(4, 18, 152, 24);
 
-  // Crisp metallic side body-line reflection strip running from front fender across door to taillight
+  // Crisp narrow metallic beltline specular strip
   const trimGrad = ctx.createLinearGradient(8, 25.5, 151, 25.5);
-  trimGrad.addColorStop(0, 'rgba(255, 224, 156, 0.56)');
-  trimGrad.addColorStop(0.45, 'rgba(240, 164, 76, 0.34)');
-  trimGrad.addColorStop(1, 'rgba(165, 86, 32, 0.22)');
+  trimGrad.addColorStop(0, 'rgba(255, 224, 156, 0.62)');
+  trimGrad.addColorStop(0.38, 'rgba(220, 140, 56, 0.28)');
+  trimGrad.addColorStop(1, 'rgba(110, 54, 18, 0.12)');
   ctx.fillStyle = trimGrad;
-  ctx.fillRect(8, 24.4, 143, 1.3);
-  ctx.fillStyle = 'rgba(4, 2, 1, 0.72)';
-  ctx.fillRect(8, 25.7, 143, 1.0);
+  ctx.fillRect(8, 24.6, 143, 0.95);
+  ctx.fillStyle = 'rgba(2, 1, 1, 0.85)';
+  ctx.fillRect(8, 25.55, 143, 1.0);
 
-  // Lower rocker stainless trim strip catching warm bounce
-  ctx.fillStyle = 'rgba(210, 134, 62, 0.24)';
-  ctx.fillRect(48, 37.6, 56, 0.9);
+  // Subtle lower rocker metallic catch
+  ctx.fillStyle = 'rgba(180, 108, 42, 0.14)';
+  ctx.fillRect(48, 37.7, 56, 0.7);
 
   // Panel seams: hood shut-line, door seam, cab-to-bed gap!
-  ctx.strokeStyle = 'rgba(3, 1, 1, 0.85)';
+  ctx.strokeStyle = 'rgba(2, 1, 1, 0.92)';
   ctx.lineWidth = 0.95;
   ctx.beginPath();
-  // Front hood seam
   ctx.moveTo(52, 18.5);
   ctx.lineTo(52, 39.5);
-  // Door vertical shut-line
   ctx.moveTo(96, 19.2);
   ctx.lineTo(96, 39.2);
-  // Distinct cab-to-pickup-bed physical gap
   ctx.moveTo(101.8, 19.2);
   ctx.lineTo(101.8, 39.8);
   ctx.stroke();
 
-  // Subtle warm highlight right beside cab-to-bed gap
-  ctx.strokeStyle = 'rgba(245, 174, 86, 0.32)';
-  ctx.lineWidth = 0.65;
+  ctx.strokeStyle = 'rgba(245, 174, 86, 0.24)';
+  ctx.lineWidth = 0.55;
   ctx.beginPath();
   ctx.moveTo(102.7, 19.6);
   ctx.lineTo(102.7, 36.5);
   ctx.stroke();
 
-  // Chrome door handle & subtle keyhole glint
-  ctx.fillStyle = '#060302';
+  // Tiny chrome door handle glint
+  ctx.fillStyle = '#040201';
   ctx.fillRect(85.5, 22.8, 6.2, 1.8);
-  ctx.fillStyle = 'rgba(255, 224, 162, 0.72)';
-  ctx.fillRect(86.0, 22.8, 5.2, 0.75);
+  ctx.fillStyle = 'rgba(255, 228, 166, 0.80)';
+  ctx.fillRect(86.0, 22.8, 5.2, 0.65);
 
-  // Subtle front headlight bezel glass catchlight on far-left nose
-  ctx.fillStyle = '#180c06';
+  // Front headlight bezel glass catchlight on far-left nose
+  ctx.fillStyle = '#120804';
   ctx.fillRect(6.5, 23.2, 2.4, 5.6);
-  ctx.fillStyle = 'rgba(255, 218, 148, 0.56)';
-  ctx.fillRect(6.5, 23.6, 1.2, 4.4);
+  ctx.fillStyle = 'rgba(255, 224, 154, 0.68)';
+  ctx.fillRect(6.5, 23.6, 1.1, 4.4);
 
-  // Subtle dark ruby rear taillight lens (unlit, catching faint twilight glint)
-  ctx.fillStyle = '#380e06';
+  // Unlit dark ruby rear taillight lens catching faint twilight glint
+  ctx.fillStyle = '#240804';
   ctx.fillRect(149.8, 22.5, 2.4, 7.2);
-  ctx.fillStyle = 'rgba(232, 86, 40, 0.38)';
-  ctx.fillRect(150.2, 23.2, 1.4, 2.8);
+  ctx.fillStyle = 'rgba(220, 74, 30, 0.26)';
+  ctx.fillRect(150.2, 23.2, 1.3, 2.4);
 
   ctx.restore();
 
   // 4. Translucent backlit cabin glass with realistic interior silhouettes & exterior sky reflection!
   ctx.save();
   ctx.beginPath();
-  // Side door + quarter window opening inside cab roof
   ctx.moveTo(57.2, 17.8);
   ctx.lineTo(68.2, 5.6);
   ctx.lineTo(95.5, 5.6);
@@ -234,17 +228,14 @@ export function paintCinematicPickup(ctx) {
   ctx.closePath();
   ctx.clip();
 
-  // Warm glowing golden horizon light filtering softly through the translucent cab glass
   const glassBacklight = ctx.createLinearGradient(58, 5, 96, 18);
-  glassBacklight.addColorStop(0, 'rgba(255, 204, 118, 0.42)');
-  glassBacklight.addColorStop(0.55, 'rgba(218, 126, 46, 0.26)');
-  glassBacklight.addColorStop(1, 'rgba(92, 42, 14, 0.20)');
+  glassBacklight.addColorStop(0, 'rgba(255, 206, 118, 0.48)');
+  glassBacklight.addColorStop(0.55, 'rgba(196, 108, 36, 0.20)');
+  glassBacklight.addColorStop(1, 'rgba(42, 18, 6, 0.14)');
   ctx.fillStyle = glassBacklight;
   ctx.fillRect(56, 4, 44, 15);
 
-  // Interior silhouettes visible through the backlit cab glass:
-  // Steering wheel rim & column on left
-  ctx.strokeStyle = '#090402';
+  ctx.strokeStyle = '#060201';
   ctx.lineWidth = 1.15;
   ctx.beginPath();
   ctx.moveTo(64.5, 17.8);
@@ -254,8 +245,7 @@ export function paintCinematicPickup(ctx) {
   ctx.ellipse(70.5, 13.2, 1.2, 3.0, -0.45, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Bench seat backrest & headrest silhouette on right
-  ctx.fillStyle = '#090402';
+  ctx.fillStyle = '#060201';
   ctx.beginPath();
   ctx.moveTo(83.5, 18.0);
   ctx.lineTo(86.2, 10.6);
@@ -264,19 +254,16 @@ export function paintCinematicPickup(ctx) {
   ctx.closePath();
   ctx.fill();
 
-  // Rearview mirror hanging from top windshield
   ctx.fillRect(68.2, 6.2, 2.8, 1.4);
 
-  // Vent window vertical divider bar
-  ctx.strokeStyle = '#0b0503';
+  ctx.strokeStyle = '#080302';
   ctx.lineWidth = 1.0;
   ctx.beginPath();
   ctx.moveTo(68.8, 5.6);
   ctx.lineTo(66.2, 17.8);
   ctx.stroke();
 
-  // Crisp diagonal exterior sky specular reflection across the glass pane
-  ctx.fillStyle = 'rgba(255, 240, 198, 0.18)';
+  ctx.fillStyle = 'rgba(255, 240, 198, 0.22)';
   ctx.beginPath();
   ctx.moveTo(73, 5.6);
   ctx.lineTo(81, 5.6);
@@ -286,8 +273,7 @@ export function paintCinematicPickup(ctx) {
   ctx.fill();
   ctx.restore();
 
-  // Cab window outer dark rubber weatherstrip & chrome edge catch
-  ctx.strokeStyle = '#080402';
+  ctx.strokeStyle = '#050201';
   ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(57.2, 17.8);
@@ -297,39 +283,38 @@ export function paintCinematicPickup(ctx) {
   ctx.closePath();
   ctx.stroke();
 
-  // Exterior chrome side mirror on slender metal bracket
-  ctx.strokeStyle = '#180c07';
+  ctx.strokeStyle = '#120804';
   ctx.lineWidth = 0.9;
   ctx.beginPath();
   ctx.moveTo(61.5, 18.2);
   ctx.lineTo(59.2, 15.2);
   ctx.stroke();
-  ctx.fillStyle = '#0b0503';
+  ctx.fillStyle = '#070302';
   ctx.fillRect(56.8, 13.4, 3.2, 4.2);
-  ctx.fillStyle = 'rgba(255, 218, 146, 0.65)';
-  ctx.fillRect(56.8, 13.4, 0.9, 3.8);
+  ctx.fillStyle = 'rgba(255, 224, 150, 0.78)';
+  ctx.fillRect(56.8, 13.4, 0.8, 3.8);
 
-  // 5. Chrome front & rear bumpers catching crisp metallic specular highlights
-  ctx.fillStyle = '#1d0f08';
+  // 5. Chrome front & rear bumpers catching razor-crisp metallic specular highlights
+  ctx.fillStyle = '#100804';
   ctx.fillRect(2.6, 33.2, 4.8, 5.2);
-  ctx.fillStyle = 'rgba(255, 232, 178, 0.85)';
-  ctx.fillRect(2.6, 33.2, 4.4, 1.3);
+  ctx.fillStyle = 'rgba(255, 236, 184, 0.92)';
+  ctx.fillRect(2.6, 33.2, 4.4, 1.05);
 
-  ctx.fillStyle = '#180c07';
+  ctx.fillStyle = '#0d0603';
   ctx.fillRect(150.5, 34.8, 5.2, 4.8);
-  ctx.fillStyle = 'rgba(255, 210, 134, 0.62)';
-  ctx.fillRect(150.8, 34.8, 4.6, 1.1);
+  ctx.fillStyle = 'rgba(255, 206, 126, 0.56)';
+  ctx.fillRect(150.8, 34.8, 4.6, 0.9);
 
   // 6. Detailed 3D wheels & sculpted metallic rims
   drawDetailedWheel(ctx, 30, 41.5, 12.5);
   drawDetailedWheel(ctx, 123, 41.5, 12.5);
 
-  // 7. Optical golden Gargantua contraluz rim wrapping hood, windshield, roof & cargo bed rail
+  // 7. Tight razor-crisp golden Gargantua contraluz rim (no thick bloated halo)
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 192, 86, 0.92)';
-  ctx.shadowBlur = 4.5;
-  ctx.strokeStyle = 'rgba(255, 212, 128, 0.88)';
-  ctx.lineWidth = 1.75;
+  ctx.shadowColor = 'rgba(255, 194, 86, 0.85)';
+  ctx.shadowBlur = 1.6;
+  ctx.strokeStyle = 'rgba(255, 222, 138, 0.94)';
+  ctx.lineWidth = 1.2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -344,9 +329,8 @@ export function paintCinematicPickup(ctx) {
   ctx.stroke();
   ctx.restore();
 
-  // Razor-crisp ivory-gold inner specular line
-  ctx.strokeStyle = 'rgba(255, 245, 212, 0.78)';
-  ctx.lineWidth = 0.75;
+  ctx.strokeStyle = 'rgba(255, 248, 218, 0.88)';
+  ctx.lineWidth = 0.65;
   ctx.beginPath();
   ctx.moveTo(10, 19.6);
   ctx.lineTo(53, 18.2);

@@ -127,12 +127,12 @@ export function paintWindmillTower(ctx) {
   ctx.lineTo(3.3, 6.5);
   ctx.stroke();
 
-  // Warm sunlit galvanized steel rim along the left tower leg facing Gargantua
+  // Warm sunlit galvanized steel rim along the left tower leg facing Gargantua (razor edge, no thick halo)
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 194, 92, 0.75)';
-  ctx.shadowBlur = 3.0;
-  ctx.strokeStyle = 'rgba(255, 222, 148, 0.76)';
-  ctx.lineWidth = 0.95;
+  ctx.shadowColor = 'rgba(255, 198, 96, 0.72)';
+  ctx.shadowBlur = 1.2;
+  ctx.strokeStyle = 'rgba(255, 228, 154, 0.88)';
+  ctx.lineWidth = 0.8;
   ctx.beginPath();
   ctx.moveTo(-15.8, 142);
   ctx.lineTo(-3.8, 6.5);
@@ -140,8 +140,8 @@ export function paintWindmillTower(ctx) {
   ctx.restore();
 
   // Faint secondary metallic bounce on inner edge of right leg
-  ctx.strokeStyle = 'rgba(232, 152, 68, 0.28)';
-  ctx.lineWidth = 0.65;
+  ctx.strokeStyle = 'rgba(232, 152, 68, 0.16)';
+  ctx.lineWidth = 0.55;
   ctx.beginPath();
   ctx.moveTo(14.5, 142);
   ctx.lineTo(2.8, 7.5);
@@ -234,19 +234,18 @@ export function drawWindmillWheelLive(ctx, rotationRad) {
     const localAngle = (i / bladeCount) * Math.PI * 2;
     const worldAngle = localAngle + rotationRad;
 
-    // Gargantua light sits left-above (~ -2.45 rad). Pitched blades catch golden metallic flashes
-    // as their surface normal rotates past the horizon light angle!
+    // Gargantua light sits left-above (~ -2.45 rad). Keep blade faces deeply shadowed and trigger
+    // small sharp metallic golden flashes only at peak grazing angle!
     const spec = Math.max(0, Math.cos(worldAngle + 2.35));
-    const glint = Math.pow(spec, 3.2);
+    const glint = Math.pow(spec, 6.2);
 
-    const rCol = Math.round(24 + spec * 52 + glint * 140);
-    const gCol = Math.round(12 + spec * 26 + glint * 92);
-    const bCol = Math.round(6 + spec * 10 + glint * 42);
+    const rCol = Math.round(9 + spec * 18 + glint * 155);
+    const gCol = Math.round(5 + spec * 9 + glint * 98);
+    const bCol = Math.round(3 + spec * 3 + glint * 40);
 
     ctx.save();
     ctx.rotate(localAngle);
 
-    // Tapered curved-pitch metal blade
     ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
     ctx.beginPath();
     ctx.moveTo(-0.9, -innerR);
@@ -256,37 +255,39 @@ export function drawWindmillWheelLive(ctx, rotationRad) {
     ctx.closePath();
     ctx.fill();
 
-    // Crisp metallic leading-edge specular glint
-    ctx.strokeStyle = `rgba(255, 220, 146, ${(0.16 + glint * 0.68).toFixed(3)})`;
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.moveTo(-0.9, -innerR);
-    ctx.lineTo(-1.5, -outerR + 0.6);
-    ctx.stroke();
+    // Crisp hairline metallic edge glint only on backlit leading edge
+    if (glint > 0.04) {
+      ctx.strokeStyle = `rgba(255, 224, 146, ${(0.14 + glint * 0.80).toFixed(3)})`;
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(-0.9, -innerR);
+      ctx.lineTo(-1.5, -outerR + 0.6);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
 
   // Concentric inner & outer steel tension rings
-  ctx.strokeStyle = '#190d07';
+  ctx.strokeStyle = '#0e0704';
   ctx.lineWidth = 1.45;
   ctx.beginPath();
   ctx.arc(0, 0, outerR, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = '#1b0e08';
+  ctx.strokeStyle = '#110804';
   ctx.lineWidth = 0.95;
   ctx.beginPath();
   ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Golden rim glint wrapping the sunlit left arc of the wheel ring (counter-rotated to world light!)
+  // Sharp golden rim glint wrapping only the sunlit left arc of the wheel ring
   ctx.save();
   ctx.rotate(-rotationRad);
-  ctx.strokeStyle = 'rgba(255, 214, 134, 0.56)';
-  ctx.lineWidth = 0.95;
+  ctx.strokeStyle = 'rgba(255, 222, 138, 0.72)';
+  ctx.lineWidth = 0.75;
   ctx.beginPath();
-  ctx.arc(0, 0, outerR + 0.3, Math.PI * 0.68, Math.PI * 1.42);
+  ctx.arc(0, 0, outerR + 0.3, Math.PI * 0.74, Math.PI * 1.38);
   ctx.stroke();
   ctx.restore();
 

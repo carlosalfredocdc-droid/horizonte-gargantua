@@ -421,70 +421,69 @@ export function bakePhotorealisticSoil({
       const shoreDamp = Math.max(0, 1.0 - vClamped * 5.2) * 0.42;
       const dampFactor = Math.max(0, Math.min(1, (moisture - 0.38) * 1.55 + (0.52 - macroH) * 0.7 + shoreDamp));
 
-      // 3. Directional illumination from Gargantua's golden-amber horizon glow
-      const dxLight = (xCss - lightXCss) / (width * 0.64);
-      const horizLight = Math.max(0.14, Math.exp(-dxLight * dxLight * 1.28));
+      // 3. Dominant low-horizon directional illumination from Gargantua (sharp falloff away from center)
+      const dxLight = (xCss - lightXCss) / (width * 0.52);
+      const horizLight = Math.max(0.035, Math.exp(-dxLight * dxLight * 1.65));
 
-      // Light vector pointing from soil point toward Gargantua's low horizon glow
-      const lx = -dxLight * 0.65;
-      const ly = 0.34;
-      const lz = 0.88;
+      // Low grazing light vector coming across the soil crests from the horizon
+      const lx = -dxLight * 0.68;
+      const ly = 0.24;
+      const lz = 0.94;
       const invLLen = 1.0 / Math.sqrt(lx * lx + ly * ly + lz * lz);
       const ndl = Math.max(0, nx * lx * invLLen + nyN * ly * invLLen + nz * lz * invLLen);
 
-      // Crevice ambient occlusion: deep depressions & clod cracks drop into rich dark espresso/obsidian
-      const creviceAO = 0.24 + 0.76 * Math.pow(Math.max(0, Math.min(1, (height - 0.16) / 0.72)), 1.25);
+      // Deep crevice ambient occlusion: depressions & clod cracks drop into rich velvety obsidian
+      const creviceAO = 0.10 + 0.90 * Math.pow(Math.max(0, Math.min(1, (height - 0.20) / 0.68)), 1.65);
 
-      // Grazing horizon rim boost on back-facing upper ridges & top shoreline lip
-      const rimSlope = Math.max(0, nz) * (0.45 + 0.55 * horizLight);
-      const topBankLip = edgeDelta < 5.0 * bakeScale ? Math.exp(-Math.max(0, edgeDelta) / (2.2 * bakeScale)) : 0;
+      // Selective grazing horizon rim strictly on back-facing upper ridges & shoreline bank lip
+      const rimSlope = Math.pow(Math.max(0, nz), 1.85) * (0.28 + 0.72 * horizLight);
+      const topBankLip = edgeDelta < 4.0 * bakeScale ? Math.exp(-Math.max(0, edgeDelta) / (1.5 * bakeScale)) : 0;
 
-      // 4. Organic soil color palette: dark obsidian-peat -> roasted umber -> warm toasted earth -> amber
-      // Dry soil is warmer roasted terracotta-brown; damp compacted soil is darker rich espresso-black
-      const dryR = 54 + macroH * 28 + clodH * 18;
-      const dryG = 28 + macroH * 14 + clodH * 9;
-      const dryB = 13 + macroH * 6 + clodH * 4;
+      // 4. Deep rural soil palette (shadows preserve crisp texture without milky ambient lift)
+      const dryR = 46 + macroH * 24 + clodH * 16;
+      const dryG = 23 + macroH * 12 + clodH * 8;
+      const dryB = 10 + macroH * 5 + clodH * 3;
 
-      const dampR = 20 + macroH * 10;
-      const dampG = 10 + macroH * 5;
-      const dampB = 5 + macroH * 3;
+      const dampR = 13 + macroH * 7;
+      const dampG = 6 + macroH * 4;
+      const dampB = 3 + macroH * 2;
 
       let baseR = dryR * (1 - dampFactor) + dampR * dampFactor;
       let baseG = dryG * (1 - dampFactor) + dampG * dampFactor;
       let baseB = dryB * (1 - dampFactor) + dampB * dampFactor;
 
-      // Subtle mineral & organic grain mottling
-      const grainMod = 0.78 + fineGrain * 0.44;
-      const shade = (0.26 + ndl * 0.92 * horizLight + rimSlope * 0.52) * creviceAO * depthFade * grainMod;
+      // Very low ambient floor (0.075) so horizon grazing light creates dramatic relief contrast
+      const grainMod = 0.72 + fineGrain * 0.56;
+      const shade = (0.075 + Math.pow(ndl, 1.35) * 1.05 * horizLight + rimSlope * 0.62) * creviceAO * depthFade * grainMod;
 
       let r = baseR * shade;
       let g = baseG * shade;
       let b = baseB * shade;
 
-      // Warm golden horizon bounce bathing upper crests & shoreline bank lip
-      const warmBounce = (rimSlope * 0.58 + topBankLip * 0.72) * horizLight * depthFade * creviceAO;
-      r += warmBounce * 118;
-      g += warmBounce * 62;
-      b += warmBounce * 20;
+      // Focused golden grazing backlight catching only elevated clod crests & shoreline lip
+      const warmBounce = (rimSlope * 0.68 + topBankLip * 0.85) * horizLight * depthFade * creviceAO;
+      r += warmBounce * 142;
+      g += warmBounce * 76;
+      b += warmBounce * 22;
 
-      // Damp compacted soil catches a subtle grazing golden sheen on smooth wet patches
-      if (dampFactor > 0.45 && ndl > 0.35) {
-        const wetSheen = (dampFactor - 0.45) * Math.pow(ndl, 4.0) * horizLight * depthFade * 0.55;
-        r += wetSheen * 135;
-        g += wetSheen * 78;
-        b += wetSheen * 28;
+      // Subtle grazing specular sheen on smooth damp earth patches
+      if (dampFactor > 0.48 && ndl > 0.42) {
+        const wetSheen = (dampFactor - 0.48) * Math.pow(ndl, 6.5) * horizLight * depthFade * 0.72;
+        r += wetSheen * 168;
+        g += wetSheen * 98;
+        b += wetSheen * 34;
       }
 
-      // Discrete micro-mineral quartz/mica particle glints catching golden horizon light
-      if (fineGrain > 0.972 && ndl > 0.28 && creviceAO > 0.42) {
-        const speck = ((fineGrain - 0.972) / 0.028) * horizLight * depthFade * 0.85;
-        r += speck * 195;
-        g += speck * 132;
-        b += speck * 54;
+      // Tiny crisp quartz/mica mineral glints picking up low horizon backlight
+      if (fineGrain > 0.978 && ndl > 0.36 && creviceAO > 0.48) {
+        const speck = ((fineGrain - 0.978) / 0.022) * horizLight * depthFade * 0.95;
+        r += speck * 215;
+        g += speck * 148;
+        b += speck * 62;
       }
 
-      // Preserve deep velvety shadow falloff at the very bottom foreground edge
-      const bottomDeepen = 1.0 - Math.max(0, (vClamped - 0.55) / 0.45) * 0.55;
+      // Deep velvety shadow falloff toward the bottom foreground edge
+      const bottomDeepen = 1.0 - Math.max(0, (vClamped - 0.44) / 0.56) * 0.72;
       const idx = (py * bw + px) * 4;
       data[idx] = Math.max(0, Math.min(255, Math.round(r * bottomDeepen)));
       data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * bottomDeepen)));

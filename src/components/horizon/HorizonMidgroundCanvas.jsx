@@ -101,15 +101,15 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
       const toScreenX = (svgX, parallaxPx) => offsetX + (svgX - vbX) * scale + px * parallaxPx;
       const toScreenY = (svgY) => shoreY - (340 - svgY) * scale;
 
-      // --- 1. SUBTLE AERIAL PERSPECTIVE GOLDEN HAZE BETWEEN BACKGROUND & MIDGROUND ---
+      // --- 1. SUBTLE AERIAL PERSPECTIVE WHISPER BETWEEN BACKGROUND & MIDGROUND ---
       const truckCenterX = toScreenX(762, -16);
       const atmoCX = truckCenterX - width * 0.05;
-      const atmoCY = shoreY - (shoreY - horizonY) * 0.25;
-      const atmoR = Math.max(width * 0.34, 240);
+      const atmoCY = shoreY - (shoreY - horizonY) * 0.22;
+      const atmoR = Math.max(width * 0.28, 200);
       const atmoGlow = ctx.createRadialGradient(atmoCX, atmoCY, 12, atmoCX, atmoCY, atmoR);
-      atmoGlow.addColorStop(0, 'rgba(255, 198, 108, 0.12)');
-      atmoGlow.addColorStop(0.45, 'rgba(222, 128, 44, 0.045)');
-      atmoGlow.addColorStop(1, 'rgba(180, 86, 20, 0)');
+      atmoGlow.addColorStop(0, 'rgba(255, 198, 108, 0.06)');
+      atmoGlow.addColorStop(0.45, 'rgba(210, 118, 36, 0.02)');
+      atmoGlow.addColorStop(1, 'rgba(160, 74, 14, 0)');
       ctx.fillStyle = atmoGlow;
       ctx.fillRect(atmoCX - atmoR, atmoCY - atmoR, atmoR * 2, atmoR * 2);
 
@@ -118,7 +118,6 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
         const hubX = toScreenX(992, -9);
         const hubY = toScreenY(194);
 
-        // Tower origin was shifted by (+22, +16) inside sprite
         const drawX = hubX - (windmillSprite.padX + 22) * scale;
         const drawY = hubY - (windmillSprite.padY + 16) * scale;
         ctx.drawImage(
@@ -129,7 +128,6 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
           windmillSprite.totalH * scale
         );
 
-        // Live 16-blade galvanized steel wheel with dynamic angle-dependent golden speculars!
         ctx.save();
         ctx.translate(hubX, hubY);
         ctx.scale(scale, scale);
@@ -150,7 +148,7 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
           const rise = phase * 54 * scale;
           const drift = (Math.pow(phase, 1.35) * 46 + Math.sin(t * 0.8 + s * 1.4) * 5) * scale;
           const rad = (3.5 + phase * 15.5) * scale;
-          const alpha = Math.sin(phase * Math.PI) * 0.11;
+          const alpha = Math.sin(phase * Math.PI) * 0.075;
           if (alpha < 0.005) continue;
 
           const sg = ctx.createRadialGradient(
@@ -162,8 +160,8 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
             rad
           );
           sg.addColorStop(0, `rgba(255, 206, 134, ${alpha.toFixed(3)})`);
-          sg.addColorStop(0.55, `rgba(176, 108, 52, ${(alpha * 0.48).toFixed(3)})`);
-          sg.addColorStop(1, 'rgba(90, 48, 22, 0)');
+          sg.addColorStop(0.55, `rgba(120, 68, 28, ${(alpha * 0.42).toFixed(3)})`);
+          sg.addColorStop(1, 'rgba(60, 28, 12, 0)');
           ctx.fillStyle = sg;
           ctx.beginPath();
           ctx.arc(flueX + drift, flueY - rise, rad, 0, Math.PI * 2);
@@ -184,7 +182,7 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
           houseSprite.totalH * scale
         );
 
-        // Subtle organic warm indoor lamp breath & optical golden light-wrap
+        // Focused warm interior window breath (no broad yellow filter washing over exterior walls!)
         const flicker = reducedMotion
           ? 1.0
           : 0.90 + 0.07 * Math.sin(t * 1.65) + 0.03 * Math.sin(t * 4.3 + 1.1);
@@ -192,38 +190,25 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
 
-        // Warm living porch-window dispersion glow
-        const porchGlowX = houseX + 96 * scale;
-        const porchGlowY = houseY + 162 * scale;
-        const porchR = 76 * scale;
-        const pg = ctx.createRadialGradient(porchGlowX, porchGlowY, 6 * scale, porchGlowX, porchGlowY, porchR);
-        pg.addColorStop(0, `rgba(255, 192, 92, ${(0.16 * flicker).toFixed(3)})`);
-        pg.addColorStop(0.55, `rgba(224, 118, 34, ${(0.065 * flicker).toFixed(3)})`);
+        const porchGlowX = houseX + 94 * scale;
+        const porchGlowY = houseY + 160 * scale;
+        const porchR = 52 * scale;
+        const pg = ctx.createRadialGradient(porchGlowX, porchGlowY, 4 * scale, porchGlowX, porchGlowY, porchR);
+        pg.addColorStop(0, `rgba(255, 194, 92, ${(0.14 * flicker).toFixed(3)})`);
+        pg.addColorStop(0.55, `rgba(218, 108, 28, ${(0.045 * flicker).toFixed(3)})`);
         pg.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = pg;
         ctx.fillRect(porchGlowX - porchR, porchGlowY - porchR, porchR * 2, porchR * 2);
 
-        // Warm crimson-amber hearth breath from right doorway
         const redX = houseX + 208 * scale;
         const redY = houseY + 168 * scale;
-        const redR = 46 * scale;
-        const rg = ctx.createRadialGradient(redX, redY, 4 * scale, redX, redY, redR);
-        rg.addColorStop(0, `rgba(255, 92, 32, ${(0.20 * flicker).toFixed(3)})`);
-        rg.addColorStop(0.55, `rgba(190, 42, 12, ${(0.08 * flicker).toFixed(3)})`);
+        const redR = 34 * scale;
+        const rg = ctx.createRadialGradient(redX, redY, 3 * scale, redX, redY, redR);
+        rg.addColorStop(0, `rgba(255, 88, 28, ${(0.18 * flicker).toFixed(3)})`);
+        rg.addColorStop(0.55, `rgba(175, 36, 10, ${(0.06 * flicker).toFixed(3)})`);
         rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = rg;
         ctx.fillRect(redX - redR, redY - redR, redR * 2, redR * 2);
-
-        // Subtle golden atmospheric light-wrap hugging the backlit left roof slope
-        const wrapX = houseX + 44 * scale;
-        const wrapY = houseY + 92 * scale;
-        const wrapR = 72 * scale;
-        const wg = ctx.createRadialGradient(wrapX, wrapY, 4 * scale, wrapX, wrapY, wrapR);
-        wg.addColorStop(0, 'rgba(255, 196, 98, 0.13)');
-        wg.addColorStop(0.6, 'rgba(220, 124, 38, 0.04)');
-        wg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = wg;
-        ctx.fillRect(wrapX - wrapR, wrapY - wrapR, wrapR * 2, wrapR * 2);
 
         ctx.restore();
       }
@@ -242,20 +227,6 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
           truckSprite.totalW * scale,
           truckSprite.totalH * scale
         );
-
-        // Delicate golden horizon light-wrap grazing the left nose & cab roofline of the truck
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        const tx = truckX + 64 * scale;
-        const ty = truckY + 18 * scale;
-        const tr = 62 * scale;
-        const tg = ctx.createRadialGradient(tx, ty, 3 * scale, tx, ty, tr);
-        tg.addColorStop(0, 'rgba(255, 206, 114, 0.15)');
-        tg.addColorStop(0.55, 'rgba(232, 138, 44, 0.05)');
-        tg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = tg;
-        ctx.fillRect(tx - tr, ty - tr, tr * 2, tr * 2);
-        ctx.restore();
       }
 
       if (!reducedMotion) {

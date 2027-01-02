@@ -2,38 +2,38 @@ import { useEffect, useRef } from 'react';
 import { getHorizonMetrics, getStructureScreenBounds } from './horizonLayout';
 import { bakePhotorealisticSoil } from './renderers/paintSoilSurface';
 
-// Rich multi-tone earthy prairie stem palettes (obsidian -> peat -> warm olive-umber -> sienna -> sunlit ochre)
+// Deep dramatic silhouette prairie stem palettes (obsidian -> dark espresso -> restrained roasted umber)
 const STEM_PALETTE = [
+  '#030201',
   '#060302',
-  '#0d0603',
+  '#0a0503',
+  '#100804',
   '#160b05',
-  '#1e1107',
-  '#291608',
-  '#351c0a',
-  '#45250d',
-  '#562e10',
-  '#683814',
-  '#7b451a',
+  '#1e0f07',
+  '#281409',
+  '#331a0b',
+  '#40210e',
+  '#4f2a12',
 ];
 
-// Subtle cool-olive dry grass tonal variant for organic botanical variety
+// Deep cool-olive dry grass shadow variant
 const OLIVE_STEM_PALETTE = [
-  '#080503',
-  '#110c06',
-  '#1c1409',
-  '#291d0c',
-  '#382811',
-  '#4a3416',
+  '#040302',
+  '#080603',
+  '#0f0a05',
+  '#171007',
+  '#22170a',
+  '#2f200e',
 ];
 
-// Glowing backlit golden-amber & cream-gold vegetation tips
+// Crisp selective golden-amber & cream-gold backlit edge tips
 const TIP_PALETTE = [
-  'rgba(192, 96, 26, 0.46)',
-  'rgba(222, 122, 36, 0.58)',
-  'rgba(244, 152, 48, 0.72)',
-  'rgba(255, 182, 68, 0.82)',
-  'rgba(255, 212, 108, 0.88)',
-  'rgba(255, 236, 158, 0.94)',
+  'rgba(182, 86, 20, 0.36)',
+  'rgba(218, 114, 30, 0.50)',
+  'rgba(244, 148, 42, 0.66)',
+  'rgba(255, 184, 64, 0.78)',
+  'rgba(255, 214, 108, 0.88)',
+  'rgba(255, 240, 174, 0.96)',
 ];
 
 function smoothstep(edge0, edge1, x) {
@@ -360,15 +360,15 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
         );
       }
 
-      // Thin grazing golden rim catching the top edge of the organic shoreline dirt contour
+      // Thin crisp golden rim catching only the top crest of the organic shoreline dirt contour
       const bankRimGrad = ctx.createLinearGradient(0, shoreY, width, shoreY);
-      bankRimGrad.addColorStop(0, 'rgba(180, 96, 34, 0.16)');
-      bankRimGrad.addColorStop(0.38, 'rgba(255, 206, 118, 0.48)');
-      bankRimGrad.addColorStop(0.60, 'rgba(225, 138, 52, 0.28)');
-      bankRimGrad.addColorStop(0.85, 'rgba(102, 46, 14, 0.08)');
-      bankRimGrad.addColorStop(1, 'rgba(24, 10, 4, 0.03)');
+      bankRimGrad.addColorStop(0, 'rgba(160, 80, 22, 0.08)');
+      bankRimGrad.addColorStop(0.36, 'rgba(255, 212, 122, 0.58)');
+      bankRimGrad.addColorStop(0.56, 'rgba(225, 134, 44, 0.26)');
+      bankRimGrad.addColorStop(0.80, 'rgba(80, 34, 10, 0.05)');
+      bankRimGrad.addColorStop(1, 'rgba(16, 6, 2, 0)');
       ctx.strokeStyle = bankRimGrad;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.15;
       ctx.beginPath();
       for (let i = 0; i < terrainRidge.length; i++) {
         const pt = terrainRidge[i];
@@ -379,29 +379,29 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
       }
       ctx.stroke();
 
-      // Subtle warm bounced skylight bathing the upper soil beneath Gargantua
+      // Focused low-horizon grazing bounce (no uniform flood across the whole soil field)
       const groundGlow = ctx.createRadialGradient(
-        lightCenterX + width * 0.06,
-        shoreY + fieldH * 0.11,
-        10,
-        lightCenterX + width * 0.06,
-        shoreY + fieldH * 0.15,
-        width * 0.54
+        lightCenterX + width * 0.03,
+        shoreY + fieldH * 0.05,
+        8,
+        lightCenterX + width * 0.03,
+        shoreY + fieldH * 0.08,
+        width * 0.38
       );
-      groundGlow.addColorStop(0, 'rgba(224, 138, 52, 0.20)');
-      groundGlow.addColorStop(0.45, 'rgba(132, 68, 22, 0.09)');
-      groundGlow.addColorStop(1, 'rgba(10, 5, 3, 0)');
+      groundGlow.addColorStop(0, 'rgba(232, 146, 52, 0.13)');
+      groundGlow.addColorStop(0.45, 'rgba(128, 62, 16, 0.045)');
+      groundGlow.addColorStop(1, 'rgba(8, 3, 2, 0)');
       ctx.fillStyle = groundGlow;
       ctx.fillRect(0, shoreY + 1, width, fieldH);
 
-      // --- 2. DIRECTIONAL CAST SHADOWS & WARM WINDOW LIGHT POOLS ON SOIL ---
+      // --- 2. DEEP DIRECTIONAL CAST SHADOWS & INTIMATE WINDOW LIGHT POOLS ON SOIL ---
       const drawCastShadowPoly = (xLeft, xRight, reachFrac, skewRight, opacity) => {
         const y0 = shoreY + 1;
         const y1 = shoreY + fieldH * reachFrac;
         const sGrad = ctx.createLinearGradient(0, y0, 0, y1);
-        sGrad.addColorStop(0, `rgba(2, 1, 1, ${opacity})`);
-        sGrad.addColorStop(0.55, `rgba(3, 2, 1, ${(opacity * 0.64).toFixed(3)})`);
-        sGrad.addColorStop(1, 'rgba(3, 2, 1, 0)');
+        sGrad.addColorStop(0, `rgba(1, 0, 0, ${opacity})`);
+        sGrad.addColorStop(0.62, `rgba(2, 1, 1, ${(opacity * 0.72).toFixed(3)})`);
+        sGrad.addColorStop(1, 'rgba(2, 1, 1, 0)');
         ctx.fillStyle = sGrad;
         ctx.beginPath();
         ctx.moveTo(xLeft, y0);
@@ -412,41 +412,41 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
         ctx.fill();
       };
 
-      drawCastShadowPoly(bounds.truck.left - 4, bounds.truck.right + 4, 0.58, truckSkew, 0.84);
-      drawCastShadowPoly(bounds.windmill.left - 2, bounds.windmill.right + 2, 0.64, millSkew, 0.58);
-      drawCastShadowPoly(bounds.house.left - 8, bounds.house.right + 12, 0.94, houseSkew, 0.88);
+      drawCastShadowPoly(bounds.truck.left - 4, bounds.truck.right + 4, 0.64, truckSkew, 0.92);
+      drawCastShadowPoly(bounds.windmill.left - 2, bounds.windmill.right + 2, 0.68, millSkew, 0.72);
+      drawCastShadowPoly(bounds.house.left - 8, bounds.house.right + 12, 0.96, houseSkew, 0.95);
 
-      // Warm golden indoor window light spilling onto the earth in front of the farmhouse porch
+      // Focused warm golden window light pools right in front of the farmhouse porch
       const porchCenter = (bounds.house.porchLeft + bounds.house.porchRight) * 0.5;
-      const porchSpan = Math.max(44, (bounds.house.porchRight - bounds.house.porchLeft) * 0.82);
+      const porchSpan = Math.max(36, (bounds.house.porchRight - bounds.house.porchLeft) * 0.66);
       const porchSpill = ctx.createRadialGradient(
         porchCenter,
-        shoreY + 8,
-        6,
+        shoreY + 6,
+        4,
         porchCenter,
-        shoreY + 15,
+        shoreY + 11,
         porchSpan
       );
-      porchSpill.addColorStop(0, 'rgba(255, 192, 92, 0.40)');
-      porchSpill.addColorStop(0.55, 'rgba(222, 118, 36, 0.16)');
-      porchSpill.addColorStop(1, 'rgba(222, 118, 36, 0)');
+      porchSpill.addColorStop(0, 'rgba(255, 192, 88, 0.34)');
+      porchSpill.addColorStop(0.45, 'rgba(210, 108, 28, 0.12)');
+      porchSpill.addColorStop(1, 'rgba(180, 82, 16, 0)');
       ctx.fillStyle = porchSpill;
-      ctx.fillRect(porchCenter - porchSpan, shoreY, porchSpan * 2, fieldH * 0.52);
+      ctx.fillRect(porchCenter - porchSpan, shoreY, porchSpan * 2, fieldH * 0.38);
 
-      // Crimson-amber doorway warm spill on the right side
+      // Focused crimson-amber hearth spill beneath right doorway
       const redSpill = ctx.createRadialGradient(
         bounds.house.redDoorCenter,
-        shoreY + 8,
-        4,
+        shoreY + 6,
+        3,
         bounds.house.redDoorCenter,
-        shoreY + 13,
-        redRadius * 1.1
+        shoreY + 10,
+        redRadius * 0.85
       );
-      redSpill.addColorStop(0, 'rgba(242, 78, 28, 0.36)');
-      redSpill.addColorStop(0.6, 'rgba(182, 44, 14, 0.12)');
-      redSpill.addColorStop(1, 'rgba(182, 44, 14, 0)');
+      redSpill.addColorStop(0, 'rgba(242, 74, 24, 0.32)');
+      redSpill.addColorStop(0.55, 'rgba(168, 38, 10, 0.09)');
+      redSpill.addColorStop(1, 'rgba(120, 20, 6, 0)');
       ctx.fillStyle = redSpill;
-      ctx.fillRect(bounds.house.redDoorCenter - redRadius * 1.1, shoreY, redRadius * 2.2, fieldH * 0.44);
+      ctx.fillRect(bounds.house.redDoorCenter - redRadius * 0.9, shoreY, redRadius * 1.8, fieldH * 0.34);
 
       // Helper to render wild meadow weeds / rosettes belonging to a given depth slice
       const drawWeedsInSlice = (minRow, maxRow) => {
@@ -458,18 +458,18 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
           const wy = shoreY + 4 + w.depthRow * fieldH - py * (w.parallax * 0.15);
 
           const occ = evalShadowOcc(wx, w.depthRow);
-          const distToGlow = Math.abs(wx - lightCenterX) / (width * 0.66);
-          const lit = Math.max(0.12, Math.exp(-distToGlow * distToGlow * 1.35)) * (1 - w.depthRow * 0.45) * (1 - occ);
+          const distToGlow = Math.abs(wx - lightCenterX) / (width * 0.56);
+          const dapple = 0.62 + 0.38 * Math.sin(w.baseXNorm * 19.0 + w.depthRow * 8.0);
+          const lit = Math.max(0.03, Math.exp(-distToGlow * distToGlow * 1.65)) * (1 - w.depthRow * 0.58) * (1 - occ) * dapple;
 
           const gust = Math.sin(w.baseXNorm * 6.8 - t * 1.5 + w.depthRow * 2.2) * 0.24;
           const sway = gust + Math.sin(t * w.freq + w.phase) * 0.08;
 
-          const baseR = Math.round(12 + lit * 44);
-          const baseG = Math.round(8 + lit * 26);
-          const baseB = Math.round(4 + lit * 10);
+          const baseR = Math.round(6 + lit * 26);
+          const baseG = Math.round(4 + lit * 14);
+          const baseB = Math.round(2 + lit * 5);
 
           if (w.kind === 'rosette') {
-            // Broad-leaf wild meadow plant tuft
             for (let lf = 0; lf < w.leaves.length; lf++) {
               const leaf = w.leaves[lf];
               const a = -Math.PI * 0.5 + leaf.angle * 0.65 + sway;
@@ -486,9 +486,10 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
               ctx.quadraticCurveTo(cpx, cpy, ex, ey);
               ctx.stroke();
 
-              if (lit > 0.24) {
-                ctx.strokeStyle = `rgba(248, 174, 72, ${(lit * 0.48).toFixed(3)})`;
-                ctx.lineWidth = Math.max(0.6, leaf.width * 0.38);
+              // Crisp thin golden edge rim strictly on exposed upper leaf tips
+              if (lit > 0.32) {
+                ctx.strokeStyle = `rgba(255, 198, 92, ${(Math.min(0.85, (lit - 0.22) * 1.15)).toFixed(3)})`;
+                ctx.lineWidth = Math.max(0.45, leaf.width * 0.28);
                 ctx.beginPath();
                 ctx.moveTo(cpx, cpy);
                 ctx.lineTo(ex, ey);
@@ -496,15 +497,13 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
               }
             }
           } else {
-            // Delicate branched dry prairie twig / wildflower weed stem
             const topX = wx + (sway * 14 + 2);
             const topY = wy - w.size * 1.15;
-            ctx.strokeStyle = `rgb(${baseR + 6},${baseG + 2},${baseB})`;
-            ctx.lineWidth = 1.05;
+            ctx.strokeStyle = `rgb(${baseR + 3},${baseG + 1},${baseB})`;
+            ctx.lineWidth = 1.0;
             ctx.beginPath();
             ctx.moveTo(wx, wy);
             ctx.quadraticCurveTo(wx + sway * 5, wy - w.size * 0.55, topX, topY);
-            // Tiny side forks
             const midX = (wx + topX) * 0.52;
             const midY = (wy + topY) * 0.52;
             ctx.moveTo(midX, midY);
@@ -513,12 +512,12 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
             ctx.lineTo(midX + w.size * 0.36 + sway * 5, midY - w.size * 0.26);
             ctx.stroke();
 
-            if (lit > 0.22) {
-              ctx.fillStyle = `rgba(255, 204, 112, ${(lit * 0.65).toFixed(3)})`;
+            if (lit > 0.30) {
+              ctx.fillStyle = `rgba(255, 214, 118, ${(Math.min(0.82, lit * 0.95)).toFixed(3)})`;
               ctx.beginPath();
-              ctx.arc(topX, topY, 1.35, 0, Math.PI * 2);
-              ctx.arc(midX - w.size * 0.35 + sway * 5, midY - w.size * 0.32, 1.1, 0, Math.PI * 2);
-              ctx.arc(midX + w.size * 0.36 + sway * 5, midY - w.size * 0.26, 1.1, 0, Math.PI * 2);
+              ctx.arc(topX, topY, 1.15, 0, Math.PI * 2);
+              ctx.arc(midX - w.size * 0.35 + sway * 5, midY - w.size * 0.32, 0.95, 0, Math.PI * 2);
+              ctx.arc(midX + w.size * 0.36 + sway * 5, midY - w.size * 0.26, 0.95, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -547,40 +546,37 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
           const cy = by - bh * 0.58;
 
           const occ = evalShadowOcc(bx, sp.depthRow);
-          const distToGlow = Math.abs(bx - lightCenterX) / (width * 0.66);
-          const lit = Math.max(0.14, Math.exp(-distToGlow * distToGlow * 1.30)) * (1 - sp.depthRow * 0.36) * (1 - occ * 0.88);
+          const distToGlow = Math.abs(bx - lightCenterX) / (width * 0.56);
+          const dapple = 0.68 + 0.32 * Math.sin(sp.baseXNorm * 16.0 + sp.depthRow * 6.0);
+          const lit = Math.max(0.04, Math.exp(-distToGlow * distToGlow * 1.60)) * (1 - sp.depthRow * 0.44) * (1 - occ * 0.92) * dapple;
 
-          // Slender nodding stalk
-          ctx.strokeStyle = lit > 0.35 ? 'rgba(92, 48, 18, 0.88)' : 'rgba(22, 11, 5, 0.92)';
+          // Dark silhouette stalk
+          ctx.strokeStyle = lit > 0.42 ? 'rgba(54, 26, 9, 0.92)' : 'rgba(10, 5, 2, 0.96)';
           ctx.lineWidth = 0.85 + sp.depthRow * 0.55;
           ctx.beginPath();
           ctx.moveTo(bx, by);
           ctx.quadraticCurveTo(cx, cy, tx, ty);
           ctx.stroke();
 
-          // Feathery foxtail / wheat seed-head catching fiery golden-cream backlight!
+          // Feathery foxtail / wheat seed-head: dark core surrounded by razor-thin backlit golden fringe
           const angle = Math.atan2(ty - cy, tx - cx) + Math.PI * 0.5;
           ctx.save();
           ctx.translate(tx, ty);
           ctx.rotate(angle);
 
-          // Dark core of the seed head
-          ctx.fillStyle = lit > 0.32 ? 'rgba(74, 34, 12, 0.92)' : 'rgba(18, 9, 4, 0.94)';
+          // Dark opaque core of the seed head
+          ctx.fillStyle = lit > 0.40 ? 'rgba(38, 17, 6, 0.96)' : 'rgba(9, 4, 2, 0.98)';
           ctx.beginPath();
           ctx.ellipse(0, 0, sp.plumeW, sp.plumeLen * 0.5, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Translucent sunlit fuzzy rim glowing around the seed plume!
-          if (lit > 0.18) {
-            ctx.fillStyle = `rgba(255, 206, 110, ${Math.min(0.88, lit * 0.92).toFixed(3)})`;
+          // Crisp sunlit edge only (no bloated yellow blob!)
+          if (lit > 0.26) {
+            ctx.strokeStyle = `rgba(255, 214, 114, ${Math.min(0.92, (lit - 0.16) * 1.18).toFixed(3)})`;
+            ctx.lineWidth = Math.max(0.6, sp.plumeW * 0.46);
             ctx.beginPath();
-            ctx.ellipse(-sp.plumeW * 0.25, -sp.plumeLen * 0.08, sp.plumeW * 1.35, sp.plumeLen * 0.58, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = `rgba(255, 242, 186, ${Math.min(0.75, lit * 0.72).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.ellipse(-sp.plumeW * 0.45, -sp.plumeLen * 0.12, sp.plumeW * 0.65, sp.plumeLen * 0.42, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.ellipse(-sp.plumeW * 0.18, -sp.plumeLen * 0.05, sp.plumeW * 0.98, sp.plumeLen * 0.48, 0, -Math.PI * 0.9, Math.PI * 0.15);
+            ctx.stroke();
           }
           ctx.restore();
         }
@@ -636,46 +632,52 @@ export default function HorizonGrassCanvas({ pointerRef, quality }) {
           const rowFrac = Math.max(0, Math.min(1, b.depthRow));
           const shadowOcc = evalShadowOcc(bx, rowFrac);
 
-          const distToGlow = Math.abs(bx - lightCenterX) / (width * 0.66);
-          const sunFactor = Math.max(0.14, Math.exp(-distToGlow * distToGlow * 1.32));
-          const shimmer = 0.85 + 0.15 * Math.max(0, wave1);
-          const depthDarken = 1.0 - rowFrac * 0.48;
+          // Sharp horizon falloff + irregular dappled shadow variation across the meadow
+          const distToGlow = Math.abs(bx - lightCenterX) / (width * 0.55);
+          const sunFactor = Math.max(0.03, Math.exp(-distToGlow * distToGlow * 1.72));
+          const shadowPatch = 0.64 + 0.36 * Math.sin(b.baseXNorm * 22.0 + rowFrac * 9.5);
+          const shimmer = 0.80 + 0.20 * Math.max(0, wave1);
+          const depthDarken = 1.0 - rowFrac * 0.62;
 
           const lit = Math.min(
             1,
-            sunFactor * depthDarken * layer.rimBoost * shimmer * (1.0 - shadowOcc)
+            sunFactor * depthDarken * layer.rimBoost * shimmer * shadowPatch * (1.0 - shadowOcc)
           );
 
+          // Stems stay much darker so golden backlit tips read as razor-crisp edge light
+          const stemLit = lit * 0.72;
           if (b.isOlive) {
-            const oIdx = Math.max(0, Math.min(maxOliveIdx, Math.floor(lit * maxOliveIdx + 0.2)));
+            const oIdx = Math.max(0, Math.min(maxOliveIdx, Math.floor(stemLit * maxOliveIdx + 0.15)));
             oliveBuckets[oIdx].push(bx, by, cx, cy, tx, ty);
           } else {
-            const sIdx = Math.max(0, Math.min(maxStemIdx, Math.floor(lit * maxStemIdx + 0.25)));
+            const sIdx = Math.max(0, Math.min(maxStemIdx, Math.floor(stemLit * maxStemIdx + 0.18)));
             stemBuckets[sIdx].push(bx, by, cx, cy, tx, ty);
           }
 
-          if (lit > 0.18) {
-            const u = 0.40;
+          // Selective backlit golden rim strictly on upper ~44% of exposed sunlit blades
+          if (lit > 0.28) {
+            const u = 0.56;
             const invU = 1 - u;
             const mx = invU * invU * bx + 2 * invU * u * cx + u * u * tx;
             const my = invU * invU * by + 2 * invU * u * cy + u * u * ty;
             const scx = invU * cx + u * tx;
             const scy = invU * cy + u * ty;
 
-            const tipNorm = Math.min(1, (lit - 0.16) * (0.95 + b.warmTint * 0.28));
+            const tipNorm = Math.min(1, (lit - 0.24) * (1.12 + b.warmTint * 0.26));
             const tipBucketIdx = Math.max(0, Math.min(maxTipIdx, Math.floor(tipNorm * maxTipIdx)));
             tipBuckets[tipBucketIdx].push(mx, my, scx, scy, tx, ty);
-          } else if (rowFrac < 0.36) {
-            if (bx > bounds.house.porchLeft - 14 && bx < bounds.house.porchRight + 14) {
-              if (b.warmTint > 0.44) {
-                const u = 0.44;
+          } else if (rowFrac < 0.30) {
+            // Localized warm light catching tips strictly beneath farmhouse windows
+            if (bx > bounds.house.porchLeft - 10 && bx < bounds.house.porchRight + 10) {
+              if (b.warmTint > 0.48) {
+                const u = 0.54;
                 const invU = 1 - u;
                 const mx = invU * invU * bx + 2 * invU * u * cx + u * u * tx;
                 const my = invU * invU * by + 2 * invU * u * cy + u * u * ty;
                 warmSpillBucket.push(mx, my, invU * cx + u * tx, invU * cy + u * ty, tx, ty);
               }
-            } else if (Math.abs(bx - bounds.house.redDoorCenter) < redRadius * 0.78 && b.warmTint > 0.48) {
-              const u = 0.44;
+            } else if (Math.abs(bx - bounds.house.redDoorCenter) < redRadius * 0.62 && b.warmTint > 0.52) {
+              const u = 0.54;
               const invU = 1 - u;
               const mx = invU * invU * bx + 2 * invU * u * cx + u * u * tx;
               const my = invU * invU * by + 2 * invU * u * cy + u * u * ty;

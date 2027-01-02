@@ -218,12 +218,12 @@ function paintIndividualShingles(ctx, rand) {
   ctx.closePath();
   ctx.clip();
 
-  // Base warm-lit roof undercoat
+  // Deep shadowed roof base (texture reads clearly where grazing horizon light catches)
   const baseGrad = ctx.createLinearGradient(0, 44, 225, 130);
-  baseGrad.addColorStop(0, '#5a2a0f');
-  baseGrad.addColorStop(0.28, '#381808');
-  baseGrad.addColorStop(0.68, '#1a0b05');
-  baseGrad.addColorStop(1, '#0e0603');
+  baseGrad.addColorStop(0, '#2a1307');
+  baseGrad.addColorStop(0.28, '#190b04');
+  baseGrad.addColorStop(0.66, '#0b0503');
+  baseGrad.addColorStop(1, '#060302');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 35, 240, 100);
 
@@ -234,7 +234,6 @@ function paintIndividualShingles(ctx, rand) {
     const t0 = row / courseCount;
     const t1 = (row + 1) / courseCount;
 
-    // Interpolate left & right slope endpoints for this course
     const lx0 = 72 + (1 - 72) * t0;
     const ly0 = 44 + (129 - 44) * t0;
     const rx0 = 232 + (169 - 232) * t0;
@@ -264,14 +263,14 @@ function paintIndividualShingles(ctx, rand) {
       const xBL = lx1 + (rx1 - lx1) * u0;
       const yBL = ly1 + (ry1 - ly1) * u0 + jitterY;
 
-      // Directional Gargantua illumination (strongest toward upper-left ridge, darker lower-right)
-      const lightWeight = Math.max(0, 1.0 - u0 * 0.85 - t0 * 0.35);
-      const wear = (rand() - 0.5) * 18;
-      const isDarkMoss = rand() < 0.14 ? -10 : 0;
+      // Tight directional falloff so only the sunlit left rake catches strong warm amber
+      const lightWeight = Math.pow(Math.max(0, 1.0 - u0 * 1.15 - t0 * 0.30), 1.55);
+      const wear = (rand() - 0.5) * 10;
+      const isDarkMoss = rand() < 0.16 ? -6 : 0;
 
-      const cr = Math.max(9, Math.min(115, 22 + lightWeight * 66 + wear + isDarkMoss));
-      const cg = Math.max(5, Math.min(62, 10 + lightWeight * 32 + wear * 0.5 + isDarkMoss * 0.5));
-      const cb = Math.max(3, Math.min(28, 6 + lightWeight * 12 + wear * 0.2));
+      const cr = Math.max(5, Math.min(82, 10 + lightWeight * 48 + wear + isDarkMoss));
+      const cg = Math.max(3, Math.min(44, 5 + lightWeight * 24 + wear * 0.5 + isDarkMoss * 0.5));
+      const cb = Math.max(2, Math.min(18, 3 + lightWeight * 8 + wear * 0.2));
 
       ctx.fillStyle = `rgb(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)})`;
       ctx.beginPath();
@@ -282,26 +281,24 @@ function paintIndividualShingles(ctx, rand) {
       ctx.closePath();
       ctx.fill();
 
-      // Individual shingle bottom overlap shadow lip
-      ctx.strokeStyle = 'rgba(4, 2, 1, 0.72)';
+      ctx.strokeStyle = 'rgba(2, 1, 1, 0.85)';
       ctx.lineWidth = 0.75;
       ctx.beginPath();
       ctx.moveTo(xBL, yBL);
       ctx.lineTo(xBR, yBR);
       ctx.stroke();
 
-      // Subtle vertical shingle gap
-      ctx.strokeStyle = 'rgba(6, 2, 1, 0.58)';
+      ctx.strokeStyle = 'rgba(3, 1, 1, 0.68)';
       ctx.lineWidth = 0.55;
       ctx.beginPath();
       ctx.moveTo(xTR, yTR);
       ctx.lineTo(xBR, yBR);
       ctx.stroke();
 
-      // Crisp warm golden rim grazing individual weathered shingle tops on sunlit side
-      if (lightWeight > 0.22 && rand() > 0.32) {
-        ctx.strokeStyle = `rgba(255, 198, 112, ${(0.08 + lightWeight * 0.22).toFixed(3)})`;
-        ctx.lineWidth = 0.55;
+      // Selective razor-thin golden rim glint on sunlit shingle edges
+      if (lightWeight > 0.28 && rand() > 0.35) {
+        ctx.strokeStyle = `rgba(255, 206, 118, ${(0.08 + lightWeight * 0.32).toFixed(3)})`;
+        ctx.lineWidth = 0.5;
         ctx.beginPath();
         ctx.moveTo(xTL, yTL);
         ctx.lineTo(xTR, yTR);
@@ -419,12 +416,12 @@ function drawArchitecturalDormer(ctx, x, y, rand, rimAlpha = 0.88) {
   ctx.closePath();
   ctx.fill();
 
-  // Soft golden optical backlight glow wrapping the dormer roof ridge
+  // Tight crisp golden backlight rim along dormer roof ridge (no thick halo)
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 194, 96, 0.85)';
-  ctx.shadowBlur = 4.5;
-  ctx.strokeStyle = `rgba(255, 214, 134, ${rimAlpha})`;
-  ctx.lineWidth = 1.4;
+  ctx.shadowColor = 'rgba(255, 194, 96, 0.78)';
+  ctx.shadowBlur = 1.8;
+  ctx.strokeStyle = `rgba(255, 224, 146, ${rimAlpha})`;
+  ctx.lineWidth = 1.15;
   ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(-4, 17.2);
@@ -443,41 +440,39 @@ function drawArchitecturalDormer(ctx, x, y, rand, rimAlpha = 0.88) {
 export function paintCinematicFarmhouse(ctx) {
   const rand = makeRng(73219);
 
-  // 1. Grounded contact ambient occlusion & stone/brick foundation base
-  const contactAO = ctx.createRadialGradient(154, 202, 18, 154, 202, 162);
-  contactAO.addColorStop(0, 'rgba(2, 1, 1, 0.96)');
-  contactAO.addColorStop(0.7, 'rgba(4, 2, 1, 0.65)');
-  contactAO.addColorStop(1, 'rgba(4, 2, 1, 0)');
+  // 1. Deep grounded contact ambient occlusion along foundation
+  const contactAO = ctx.createRadialGradient(154, 202, 22, 154, 202, 166);
+  contactAO.addColorStop(0, 'rgba(1, 0, 0, 0.99)');
+  contactAO.addColorStop(0.72, 'rgba(2, 1, 1, 0.78)');
+  contactAO.addColorStop(1, 'rgba(2, 1, 1, 0)');
   ctx.fillStyle = contactAO;
   ctx.beginPath();
-  ctx.ellipse(154, 202, 162, 6.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(154, 202, 166, 7.0, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. Brick chimney with individual weathered brick courses & stone cap
+  // 2. Brick chimney (deep silhouette with subtle brick mortar & razor backlit left edge)
   ctx.save();
-  ctx.fillStyle = '#1b0d07';
+  ctx.fillStyle = '#0e0603';
   ctx.fillRect(150, 14, 18, 34);
   for (let by = 16; by < 46; by += 3.2) {
     const off = (Math.floor(by) % 2) * 3.5;
     for (let bx = 150; bx < 168; bx += 6) {
-      const shade = 16 + Math.floor(rand() * 16);
-      ctx.fillStyle = `rgb(${shade + 14},${Math.round(shade * 0.55)},${Math.round(shade * 0.3)})`;
+      const shade = 8 + Math.floor(rand() * 10);
+      ctx.fillStyle = `rgb(${shade + 8},${Math.round(shade * 0.45)},${Math.round(shade * 0.25)})`;
       ctx.fillRect(bx + (off > 0 ? 1 : 0), by, 5.2, 2.5);
     }
-    ctx.fillStyle = 'rgba(4, 2, 1, 0.62)';
+    ctx.fillStyle = 'rgba(2, 1, 1, 0.78)';
     ctx.fillRect(150, by + 2.5, 18, 0.7);
   }
-  // Chimney stone crown & soot darkening near flue
-  ctx.fillStyle = '#241108';
+  ctx.fillStyle = '#120804';
   ctx.fillRect(146.5, 11.5, 25, 4.5);
-  ctx.fillStyle = '#0d0603';
+  ctx.fillStyle = '#060302';
   ctx.fillRect(148.5, 16, 21, 2.2);
-  // Crisp golden backlight rim along left chimney edge
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 186, 84, 0.8)';
-  ctx.shadowBlur = 4;
-  ctx.strokeStyle = 'rgba(255, 224, 152, 0.86)';
-  ctx.lineWidth = 1.3;
+  ctx.shadowColor = 'rgba(255, 192, 88, 0.75)';
+  ctx.shadowBlur = 1.6;
+  ctx.strokeStyle = 'rgba(255, 228, 158, 0.92)';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.moveTo(150, 44);
   ctx.lineTo(150, 15.5);
@@ -488,31 +483,31 @@ export function paintCinematicFarmhouse(ctx) {
   ctx.restore();
   ctx.restore();
 
-  // 3. Left long clapboard facade under the covered porch
+  // 3. Left long clapboard facade under the covered porch (deeply shadowed beneath roof overhang)
   ctx.save();
   ctx.beginPath();
   ctx.rect(22, 126, 150, 75);
   ctx.clip();
-  paintWeatheredClapboard(ctx, 22, 126, 172, 201, 4.2, [34, 16, 8], rand, -1);
+  paintWeatheredClapboard(ctx, 22, 126, 172, 201, 4.2, [14, 7, 3], rand, -1);
 
-  // Subtle warm interior light reflection bathing the clapboard around the windows
-  const wallWarmth = ctx.createRadialGradient(96, 160, 12, 96, 164, 86);
-  wallWarmth.addColorStop(0, 'rgba(255, 164, 68, 0.24)');
-  wallWarmth.addColorStop(0.6, 'rgba(180, 78, 22, 0.08)');
+  // Subtle localized warm glow reflecting strictly around the lit parlor windows
+  const wallWarmth = ctx.createRadialGradient(96, 160, 8, 96, 162, 68);
+  wallWarmth.addColorStop(0, 'rgba(255, 160, 62, 0.16)');
+  wallWarmth.addColorStop(0.55, 'rgba(140, 56, 14, 0.05)');
   wallWarmth.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = wallWarmth;
   ctx.fillRect(22, 126, 150, 75);
 
-  // Recessed dark ceiling ambient occlusion under the porch overhang
-  const porchAO = ctx.createLinearGradient(0, 126, 0, 154);
-  porchAO.addColorStop(0, 'rgba(3, 1, 1, 0.94)');
-  porchAO.addColorStop(0.45, 'rgba(6, 2, 1, 0.55)');
-  porchAO.addColorStop(1, 'rgba(6, 2, 1, 0)');
+  // Deep recessed ceiling AO under the porch overhang
+  const porchAO = ctx.createLinearGradient(0, 126, 0, 162);
+  porchAO.addColorStop(0, 'rgba(1, 0, 0, 0.98)');
+  porchAO.addColorStop(0.50, 'rgba(3, 1, 1, 0.68)');
+  porchAO.addColorStop(1, 'rgba(3, 1, 1, 0)');
   ctx.fillStyle = porchAO;
-  ctx.fillRect(22, 126, 150, 30);
+  ctx.fillRect(22, 126, 150, 38);
   ctx.restore();
 
-  // 4. Right front 3/4 gable facade with weathered horizontal wood siding & corner trim
+  // 4. Right front 3/4 gable facade (sheltered dark side away from direct backlight)
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(172, 126);
@@ -522,10 +517,9 @@ export function paintCinematicFarmhouse(ctx) {
   ctx.lineTo(172, 201);
   ctx.closePath();
   ctx.clip();
-  paintWeatheredClapboard(ctx, 172, 40, 294, 201, 4.2, [24, 11, 6], rand, 1);
+  paintWeatheredClapboard(ctx, 172, 40, 294, 201, 4.2, [10, 5, 3], rand, 1);
 
-  // Subtle horizontal gable shadow band under the steep bargeboard overhang
-  ctx.fillStyle = 'rgba(4, 2, 1, 0.72)';
+  ctx.fillStyle = 'rgba(2, 1, 1, 0.85)';
   ctx.beginPath();
   ctx.moveTo(172, 126);
   ctx.lineTo(232, 40);
@@ -747,16 +741,16 @@ export function paintCinematicFarmhouse(ctx) {
   ctx.fillStyle = 'rgba(248, 178, 86, 0.28)';
   ctx.fillRect(1, 128.2, 168, 0.9);
 
-  // Optical golden Gargantua backlight rim hugging the roof ridge & left rake edge
+  // Crisp razor golden Gargantua backlight rim hugging the roof ridge & left rake edge (no thick halo)
   ctx.save();
-  ctx.shadowColor = 'rgba(255, 186, 82, 0.92)';
-  ctx.shadowBlur = 5.5;
+  ctx.shadowColor = 'rgba(255, 192, 86, 0.85)';
+  ctx.shadowBlur = 2.0;
   const rimGrad = ctx.createLinearGradient(1, 129, 232, 37);
-  rimGrad.addColorStop(0, 'rgba(255, 236, 184, 0.95)');
-  rimGrad.addColorStop(0.45, 'rgba(255, 178, 76, 0.85)');
-  rimGrad.addColorStop(1, 'rgba(218, 114, 34, 0.45)');
+  rimGrad.addColorStop(0, 'rgba(255, 240, 188, 0.98)');
+  rimGrad.addColorStop(0.42, 'rgba(255, 186, 78, 0.88)');
+  rimGrad.addColorStop(1, 'rgba(196, 98, 26, 0.42)');
   ctx.strokeStyle = rimGrad;
-  ctx.lineWidth = 2.1;
+  ctx.lineWidth = 1.45;
   ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(1, 129);
@@ -765,9 +759,9 @@ export function paintCinematicFarmhouse(ctx) {
   ctx.stroke();
   ctx.restore();
 
-  // Crisp hot inner golden hairline on top ridge
-  ctx.strokeStyle = 'rgba(255, 244, 206, 0.68)';
-  ctx.lineWidth = 0.85;
+  // Razor-crisp hot inner golden hairline on top ridge
+  ctx.strokeStyle = 'rgba(255, 246, 212, 0.86)';
+  ctx.lineWidth = 0.72;
   ctx.beginPath();
   ctx.moveTo(2, 128.5);
   ctx.lineTo(72, 44);
@@ -775,8 +769,8 @@ export function paintCinematicFarmhouse(ctx) {
   ctx.stroke();
 
   // Subtle right gable rim catchlight
-  ctx.strokeStyle = 'rgba(216, 122, 44, 0.48)';
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = 'rgba(196, 102, 32, 0.34)';
+  ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.moveTo(232, 37);
   ctx.lineTo(307, 128.5);
