@@ -6,21 +6,23 @@ function clamp(v, min, max) {
 }
 
 /**
- * Non-invasive input controller & minimal cinematic zoom rail for the
- * Deep Space expansion.
+ * Non-invasive input controller & minimal cinematic controls for the
+ * unified Zoom-Out experience plus the subtle "Ver Gargantua completo" toggle.
  *
  * Supports:
- *  - Mouse wheel / trackpad zoom
+ *  - Mouse wheel / trackpad zoom (unified perspective zoom-out of Earth + Gargantua)
  *  - Two-finger pinch-to-zoom on touch devices
- *  - Gentle drag-to-pan when zoomed out into deep space
+ *  - Gentle drag-to-pan when zoomed out
  *  - Keyboard shortcuts (- / + / 0 / R)
- *  - Subtle interactive rail matching the existing telemetry HUD aesthetic
+ *  - Subtle bottom button "Ver Gargantua completo" to zoom out and smoothly hide
+ *    the terrestrial horizon so Gargantua floats alone in 360° deep space.
  */
 export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
   const [uiState, setUiState] = useState({
     zoomPct: 0,
     fov: 46,
     distRs: '9.7',
+    soloActive: false,
     showHint: true,
   });
 
@@ -39,46 +41,45 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
       }
     };
 
-    const handleWheel = (e) => {
-      if (e.target && e.target.closest && e.target.closest('.ds-controls-hud')) {
-        e.preventDefault();
-      } else {
-        e.preventDefault();
-      }
+    const applyZoomDelta = (delta) => {
       markInteracted();
-      // Scroll down (deltaY > 0) zooms OUT into deep space; scroll up zooms IN toward Horizon
-      const delta = clamp(e.deltaY, -160, 160) * ZOOM_CAMERA_EXTENSION.wheelSensitivity;
       state.targetZoom = clamp(state.targetZoom + delta, 0, 1);
+      // Zooming back in releases solo mode smoothly so the Earth horizon returns naturally
+      if (delta < 0 && state.targetZoom < 0.35) {
+        state.targetSolo = 0;
+      }
       if (state.targetZoom < 0.02) {
+        state.targetSolo = 0;
         state.targetPanX = 0;
         state.targetPanY = 0;
       }
     };
 
+    const handleWheel = (e) => {
+      e.preventDefault();
+      const delta = clamp(e.deltaY, -160, 160) * ZOOM_CAMERA_EXTENSION.wheelSensitivity;
+      applyZoomDelta(delta);
+    };
+
     const handleKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '-' || e.key === '_') {
-        markInteracted();
-        state.targetZoom = clamp(state.targetZoom + ZOOM_CAMERA_EXTENSION.keyStep, 0, 1);
+        applyZoomDelta(ZOOM_CAMERA_EXTENSION.keyStep);
       } else if (e.key === '=' || e.key === '+') {
-        markInteracted();
-        state.targetZoom = clamp(state.targetZoom - ZOOM_CAMERA_EXTENSION.keyStep, 0, 1);
-        if (state.targetZoom < 0.02) {
-          state.targetPanX = 0;
-          state.targetPanY = 0;
-        }
+        applyZoomDelta(-ZOOM_CAMERA_EXTENSION.keyStep);
       } else if (e.key === '0' || e.key === 'r' || e.key === 'R') {
         markInteracted();
         state.targetZoom = 0;
+        state.targetSolo = 0;
         state.targetPanX = 0;
         state.targetPanY = 0;
       }
     };
 
     const handlePointerDown = (e) => {
-      if (e.target && e.target.closest && e.target.closest('.ds-controls-hud')) return;
+      if (e.target && e.target.closest && e.target.closest('.ds-controls-hud, .ds-solo-bar')) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
-      if (state.zoom < 0.06) return;
+      if (state.zoom < 0.08) return;
       draggingRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
     };
 
@@ -89,8 +90,8 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
       draggingRef.current.lastX = e.clientX;
       draggingRef.current.lastY = e.clientY;
 
-      state.targetPanX = clamp(state.targetPanX - dx * 2.2, -1, 1);
-      state.targetPanY = clamp(state.targetPanY + dy * 2.2, -1, 1);
+      state.targetPanX = clamp(state.targetPanX - dx * 2.0, -1, 1);
+      state.targetPanY = clamp(state.targetPanY + dy * 2.0, -1, 1);
     };
 
     const handlePointerUp = () => {
@@ -111,18 +112,9 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
     const handleTouchMove = (e) => {
       if (!pinchRef.current.active || e.touches.length !== 2) return;
       const dist = touchDist(e.touches[0], e.touches[1]);
-      const diff = pinchRef.current.lastDist - dist; // Pinch together => zoom out
+      const diff = pinchRef.current.lastDist - dist;
       pinchRef.current.lastDist = dist;
-      markInteracted();
-      state.targetZoom = clamp(
-        state.targetZoom + diff * ZOOM_CAMERA_EXTENSION.pinchSensitivity,
-        0,
-        1
-      );
-      if (state.targetZoom < 0.02) {
-        state.targetPanX = 0;
-        state.targetPanY = 0;
-      }
+      applyZoomDelta(diff * ZOOM_CAMERA_EXTENSION.pinchSensitivity);
     };
 
     const handleTouchEnd = (e) => {
@@ -156,12 +148,14 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
         const pct = Math.round(z * 100);
         const fovRounded = Math.round(state.fov);
         const distFormatted = state.distanceRs.toFixed(1);
+        const soloActive = state.targetSolo > 0.5;
         setUiState((prev) => {
           const showHint = !state.hasInteracted && pct === 0;
           if (
             prev.zoomPct === pct &&
             prev.fov === fovRounded &&
             prev.distRs === distFormatted &&
+            prev.soloActive === soloActive &&
             prev.showHint === showHint
           ) {
             return prev;
@@ -170,6 +164,7 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
             zoomPct: pct,
             fov: fovRounded,
             distRs: distFormatted,
+            soloActive,
             showHint,
           };
         });
@@ -197,7 +192,11 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
     if (!state) return;
     state.hasInteracted = true;
     state.targetZoom = clamp(val, 0, 1);
+    if (state.targetZoom < 0.35) {
+      state.targetSolo = 0;
+    }
     if (state.targetZoom < 0.02) {
+      state.targetSolo = 0;
       state.targetPanX = 0;
       state.targetPanY = 0;
     }
@@ -213,58 +212,94 @@ export default function DeepSpaceControlsHUD({ deepSpaceRef }) {
     setTarget(state.targetZoom + delta);
   };
 
+  const toggleSoloGargantua = () => {
+    const state = deepSpaceRef?.current;
+    if (!state) return;
+    state.hasInteracted = true;
+    if (state.targetSolo > 0.5) {
+      // Return gracefully to the unified Horizon view
+      state.targetSolo = 0;
+      state.targetPanX = 0;
+      state.targetPanY = 0;
+    } else {
+      // Full zoom out + hide Earth/house so Gargantua floats complete in deep space
+      state.targetZoom = 1;
+      state.targetSolo = 1;
+      state.targetPanX = 0;
+      state.targetPanY = 0;
+    }
+  };
+
   return (
-    <div className="ds-controls-hud" role="region" aria-label="Deep space camera zoom">
-      {uiState.showHint && (
-        <div className="ds-hint">SCROLL / PINCH · DEEP SPACE</div>
-      )}
-
-      <div className="ds-readout">
-        <span className="ds-tag">{uiState.zoomPct > 8 ? 'DEEP SPACE' : 'HORIZON'}</span>
-        <span className="ds-sep">·</span>
-        <span className="ds-metric">{uiState.fov}°</span>
-        <span className="ds-sep">·</span>
-        <span className="ds-metric">{uiState.distRs} Rₛ</span>
-      </div>
-
-      <div className="ds-rail-row">
+    <>
+      {/* Subtle bottom-center button to toggle complete Gargantua view */}
+      <div className="ds-solo-bar">
         <button
           type="button"
-          className="ds-btn"
-          title="Zoom in toward Horizon (+)"
-          aria-label="Zoom in"
-          onClick={() => stepZoom(-0.22)}
+          className={`ds-solo-btn${uiState.soloActive ? ' is-active' : ''}`}
+          onClick={toggleSoloGargantua}
+          aria-pressed={uiState.soloActive}
         >
-          +
+          <span className="ds-solo-dot" />
+          <span>{uiState.soloActive ? 'Volver al horizonte' : 'Ver Gargantua completo'}</span>
         </button>
+      </div>
 
-        <div className="ds-slider-wrap">
-          <div className="ds-track">
-            <div ref={fillRef} className="ds-track-fill" />
-            <div ref={thumbRef} className="ds-track-thumb" />
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.005"
-            value={uiState.zoomPct / 100}
-            onChange={handleSliderInput}
-            className="ds-range-input"
-            aria-label="Cosmic zoom out"
-          />
+      {/* Minimal bottom-right zoom rail */}
+      <div className="ds-controls-hud" role="region" aria-label="Control de zoom cósmico">
+        {uiState.showHint && (
+          <div className="ds-hint">SCROLL / PELLIZCO · ZOOM OUT</div>
+        )}
+
+        <div className="ds-readout">
+          <span className="ds-tag">
+            {uiState.soloActive ? 'GARGANTUA' : uiState.zoomPct > 8 ? 'DEEP SPACE' : 'HORIZON'}
+          </span>
+          <span className="ds-sep">·</span>
+          <span className="ds-metric">{uiState.fov}°</span>
+          <span className="ds-sep">·</span>
+          <span className="ds-metric">{uiState.distRs} Rₛ</span>
         </div>
 
-        <button
-          type="button"
-          className="ds-btn"
-          title="Zoom out into Deep Space (-)"
-          aria-label="Zoom out"
-          onClick={() => stepZoom(0.22)}
-        >
-          −
-        </button>
+        <div className="ds-rail-row">
+          <button
+            type="button"
+            className="ds-btn"
+            title="Acercar (+)"
+            aria-label="Acercar"
+            onClick={() => stepZoom(-0.22)}
+          >
+            +
+          </button>
+
+          <div className="ds-slider-wrap">
+            <div className="ds-track">
+              <div ref={fillRef} className="ds-track-fill" />
+              <div ref={thumbRef} className="ds-track-thumb" />
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.005"
+              value={uiState.zoomPct / 100}
+              onChange={handleSliderInput}
+              className="ds-range-input"
+              aria-label="Zoom out"
+            />
+          </div>
+
+          <button
+            type="button"
+            className="ds-btn"
+            title="Alejar (-)"
+            aria-label="Alejar"
+            onClick={() => stepZoom(0.22)}
+          >
+            −
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

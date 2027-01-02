@@ -88,6 +88,7 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
   precision highp float;
 
   uniform float uZoomOut;
+  uniform float uSoloMode;
   uniform float uBlackHoleScale;
   uniform float uDiskOuter;
   uniform mat4 uBlackHoleInvMatrix;
@@ -196,17 +197,24 @@ export const deepSpaceBackdropFragmentShader = /* glsl */ `
     float voidVariation = 0.78 + 0.44 * vnoise3(dir * 1.55 + vec3(2.3, -1.7, 4.1));
     cosmosColor *= voidVariation;
 
-    // 1. Subtle deep-space structure visibility (very gentle above horizon at zoom=0,
-    //    rich and expansive as camera zooms out into space)
-    float upperSkyMask = smoothstep(-0.02, 0.42, dir.y);
+    // 1. Subtle deep-space structure visibility:
+    //    In unified horizon mode, keeps the warm backlit glow right along the horizon clean
+    //    while opening rich dark deep-space structure across the upper cosmos.
+    //    In solo mode ("Ver Gargantua completo"), reveals full 360° cosmos everywhere.
+    float upperSkyMask = smoothstep(-0.02, 0.36, dir.y);
+    float horizonClearSky = smoothstep(0.03, 0.24, dir.y);
     float spaceReveal = smoothstep(0.06, 0.65, uZoomOut);
-    float structureWeight = mix(upperSkyMask * 0.24, 1.0, spaceReveal);
+    float skyDomain = mix(horizonClearSky, 1.0, smoothstep(0.08, 0.65, uSoloMode));
+    float structureWeight = mix(upperSkyMask * 0.24, 1.0, spaceReveal) * skyDomain;
 
-    // 2. Below-horizon twilight transition veil (STRICTLY zero when uZoomOut == 0!):
-    //    As the viewer lifts away from the prairie horizon, smoothly veils the frozen
-    //    atmospheric twilight band outside Gargantua so deep space spans 360 degrees.
+    // 2. Below-horizon twilight transition veil (STRICTLY active in Solo Gargantua mode!):
+    //    In Unified Horizon mode, the continuous terrestrial plain sits below the horizon
+    //    and the warm twilight glow naturally lights the horizon ridge.
+    //    In Solo Gargantua mode, smoothly veils the frozen twilight band outside Gargantua
+    //    so deep space spans 360 degrees seamlessly.
     float twilightZone = smoothstep(0.26, -0.09, dir.y);
-    float horizonVeilAlpha = smoothstep(0.05, 0.56, uZoomOut) * twilightZone * bhProtect;
+    float soloVeil = smoothstep(0.05, 0.62, uSoloMode) * smoothstep(0.05, 0.50, uZoomOut);
+    float horizonVeilAlpha = soloVeil * twilightZone * bhProtect;
 
     // Also blend subtle deep-space structures smoothly into the dark sky via alpha
     float cosmicAlpha = clamp(
@@ -243,6 +251,7 @@ export const starfieldVertexShader = /* glsl */ `
 
   uniform float uTime;
   uniform float uZoomOut;
+  uniform float uSoloMode;
   uniform float uPixelRatio;
   uniform vec2 uResolution;
   uniform float uSizeMultiplier;
@@ -307,11 +316,15 @@ export const starfieldVertexShader = /* glsl */ `
       occlusion = mask.fullClear;
     }
 
-    // Smooth visibility progression: restrained in upper twilight sky at zoom=0,
-    // expanding to full 360-degree astronomical depth as camera zooms out
-    float skyFade = smoothstep(-0.04, 0.36, eyeRay.y);
+    // Smooth visibility progression:
+    //  - At zoom=0: restrained in upper dark twilight sky.
+    //  - In Unified Horizon zoom-out: brilliant deep-space field across the sky above the horizon.
+    //  - In Solo Gargantua mode: full 360-degree astronomical depth above and below Gargantua.
+    float skyFade = smoothstep(-0.04, 0.34, eyeRay.y);
+    float unifiedHorizonMask = smoothstep(-0.01, 0.14, eyeRay.y);
     float zoomReveal = smoothstep(uLayerRevealMin, uLayerRevealMax, uZoomOut);
-    float envVisibility = mix(uBaseVisibility * skyFade, 1.0, zoomReveal);
+    float fullSkyFactor = mix(unifiedHorizonMask, 1.0, smoothstep(0.10, 0.72, uSoloMode));
+    float envVisibility = mix(uBaseVisibility * skyFade, fullSkyFactor, zoomReveal);
 
     // Soft near-field fade so nearby stars never clip abruptly
     float nearFade = smoothstep(55.0, 130.0, starDist);

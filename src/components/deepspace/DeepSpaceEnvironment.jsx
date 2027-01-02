@@ -119,6 +119,7 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
   const sharedUniforms = useMemo(
     () => ({
       uZoomOut: { value: 0 },
+      uSoloMode: { value: 0 },
       uTime: { value: 0 },
       uPixelRatio: { value: 1 },
       uResolution: { value: resolutionVec },
@@ -148,6 +149,7 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
     () => ({
       backdrop: {
         uZoomOut: sharedUniforms.uZoomOut,
+        uSoloMode: sharedUniforms.uSoloMode,
         uBlackHoleScale: sharedUniforms.uBlackHoleScale,
         uDiskOuter: sharedUniforms.uDiskOuter,
         uBlackHoleInvMatrix: sharedUniforms.uBlackHoleInvMatrix,
@@ -194,7 +196,9 @@ export default function DeepSpaceEnvironment({ quality, hdr, deepSpaceRef }) {
     }
 
     const zoom = deepSpaceRef?.current?.zoom ?? 0;
+    const solo = deepSpaceRef?.current?.solo ?? 0;
     sharedUniforms.uZoomOut.value = zoom;
+    sharedUniforms.uSoloMode.value = solo;
     sharedUniforms.uReducedMotion.value = quality.prefersReducedMotion ? 1 : 0;
 
     const dpr = gl.getPixelRatio();
