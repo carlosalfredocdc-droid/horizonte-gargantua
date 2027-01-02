@@ -3,6 +3,7 @@ import { useDeviceQuality } from './hooks/useDeviceQuality';
 import HorizonScene from './components/scene/HorizonScene';
 import HorizonForeground from './components/horizon/HorizonForeground';
 import DeepSpaceControlsHUD from './components/deepspace/DeepSpaceControlsHUD';
+import BackgroundAudio from './components/audio/BackgroundAudio';
 import { createDeepSpaceState } from './components/deepspace/deepSpaceConfig';
 
 /**
@@ -66,6 +67,7 @@ export default function App() {
       <HorizonScene quality={quality} pointerRef={pointerRef} deepSpaceRef={deepSpaceRef} />
       <HorizonForeground pointerRef={pointerRef} quality={quality} deepSpaceRef={deepSpaceRef} />
       <DeepSpaceControlsHUD deepSpaceRef={deepSpaceRef} />
+      <BackgroundAudio />
     </main>
   );
 }
