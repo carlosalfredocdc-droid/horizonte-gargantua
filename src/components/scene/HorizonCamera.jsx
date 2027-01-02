@@ -1,27 +1,56 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CAMERA_CONFIG } from '../../config/universeConfig';
+import { BLACK_HOLE_CONFIG, CAMERA_CONFIG } from '../../config/universeConfig';
+import { ZOOM_CAMERA_EXTENSION } from '../deepspace/deepSpaceConfig';
+
+function smoothEase(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
 
 /**
  * Grounded cinematic camera rig with subtle pointer/touch parallax and slow organic breathing.
- * Keeps the viewer firmly on Earth looking up toward the towering Gargantua horizon.
+ * Keeps the viewer firmly on Earth looking up toward the towering Gargantua horizon at zoom = 0,
+ * and seamlessly extends into a wide deep-space zoom-out trajectory when requested.
  */
-export default function HorizonCamera({ quality, pointerRef }) {
-  const { camera } = useThree();
+export default function HorizonCamera({ quality, pointerRef, deepSpaceRef }) {
+  const { camera, invalidate } = useThree();
   const targetVec = useMemo(() => new THREE.Vector3(), []);
+  const bhPosVec = useMemo(() => new THREE.Vector3(...BLACK_HOLE_CONFIG.position), []);
 
-  const preset =
-    quality.isPortrait || quality.isMobileViewport
-      ? CAMERA_CONFIG.mobile
-      : CAMERA_CONFIG.desktop;
+  const isMobileCam = quality.isPortrait || quality.isMobileViewport;
+  const preset = isMobileCam ? CAMERA_CONFIG.mobile : CAMERA_CONFIG.desktop;
+  const zoomExt = isMobileCam ? ZOOM_CAMERA_EXTENSION.mobile : ZOOM_CAMERA_EXTENSION.desktop;
 
   useLayoutEffect(() => {
+    camera.far = ZOOM_CAMERA_EXTENSION.farPlane;
     camera.fov = preset.fov;
     camera.position.set(...preset.basePosition);
     camera.lookAt(...preset.lookAt);
     camera.updateProjectionMatrix();
-  }, [camera, preset]);
+    if (deepSpaceRef?.current) {
+      deepSpaceRef.current.fov = preset.fov;
+      deepSpaceRef.current.distanceRs =
+        camera.position.distanceTo(bhPosVec) / BLACK_HOLE_CONFIG.scale;
+    }
+  }, [bhPosVec, camera, deepSpaceRef, preset]);
+
+  // In prefers-reduced-motion demand mode, wake the renderer whenever zoom input changes
+  useEffect(() => {
+    if (!quality.prefersReducedMotion || !deepSpaceRef) return undefined;
+    const wake = () => invalidate();
+    window.addEventListener('wheel', wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    window.addEventListener('pointerup', wake);
+    window.addEventListener('touchend', wake, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', wake);
+      window.removeEventListener('keydown', wake);
+      window.removeEventListener('pointerup', wake);
+      window.removeEventListener('touchend', wake);
+    };
+  }, [deepSpaceRef, invalidate, quality.prefersReducedMotion]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -29,24 +58,77 @@ export default function HorizonCamera({ quality, pointerRef }) {
     const px = pointerRef.current.x;
     const py = pointerRef.current.y;
 
+    const ds = deepSpaceRef?.current;
+    let zRaw = 0;
+    let panX = 0;
+    let panY = 0;
+
+    if (ds) {
+      if (quality.prefersReducedMotion) {
+        ds.zoom = ds.targetZoom;
+        ds.panX = ds.targetPanX;
+        ds.panY = ds.targetPanY;
+      } else {
+        const zLerp = 1 - Math.exp(-dt * ZOOM_CAMERA_EXTENSION.damping);
+        const pLerp = 1 - Math.exp(-dt * ZOOM_CAMERA_EXTENSION.panDamping);
+        ds.zoom += (ds.targetZoom - ds.zoom) * zLerp;
+        ds.panX += (ds.targetPanX - ds.panX) * pLerp;
+        ds.panY += (ds.targetPanY - ds.panY) * pLerp;
+        if (Math.abs(ds.targetZoom - ds.zoom) < 0.0002) ds.zoom = ds.targetZoom;
+      }
+      zRaw = ds.zoom;
+      panX = ds.panX;
+      panY = ds.panY;
+    }
+
+    const zEase = smoothEase(zRaw);
+    // Pan weight activates smoothly only once zoomed out past the Earth horizon
+    const panWeight = smoothEase((zRaw - 0.05) / 0.45);
+
     const breatheY = quality.prefersReducedMotion ? 0 : Math.sin(t * 0.34) * 0.14;
     const breatheX = quality.prefersReducedMotion ? 0 : Math.cos(t * 0.22) * 0.18;
 
-    const desiredX = preset.basePosition[0] + px * preset.parallaxX + breatheX;
-    const desiredY = preset.basePosition[1] - py * preset.parallaxY + breatheY;
-    const desiredZ = preset.basePosition[2];
+    const baseX = THREE.MathUtils.lerp(preset.basePosition[0], zoomExt.maxPosition[0], zEase);
+    const baseY = THREE.MathUtils.lerp(preset.basePosition[1], zoomExt.maxPosition[1], zEase);
+    const baseZ = THREE.MathUtils.lerp(preset.basePosition[2], zoomExt.maxPosition[2], zEase);
 
-    const lerpAmt = 1 - Math.exp(-dt * 2.8);
+    const effParallaxX = THREE.MathUtils.lerp(preset.parallaxX, zoomExt.maxParallaxX, zEase);
+    const effParallaxY = THREE.MathUtils.lerp(preset.parallaxY, zoomExt.maxParallaxY, zEase);
+
+    const desiredX = baseX + px * effParallaxX + breatheX;
+    const desiredY = baseY - py * effParallaxY + breatheY;
+    const desiredZ = baseZ;
+
+    const lerpAmt = quality.prefersReducedMotion ? 1 : 1 - Math.exp(-dt * 2.8);
     camera.position.x += (desiredX - camera.position.x) * lerpAmt;
     camera.position.y += (desiredY - camera.position.y) * lerpAmt;
     camera.position.z += (desiredZ - camera.position.z) * lerpAmt;
 
+    // Smoothly widen field of view as camera pulls back into deep space
+    const desiredFov = THREE.MathUtils.lerp(preset.fov, zoomExt.maxFov, zEase);
+    if (Math.abs(camera.fov - desiredFov) > 0.005) {
+      camera.fov += (desiredFov - camera.fov) * (quality.prefersReducedMotion ? 1 : 1 - Math.exp(-dt * 4.5));
+      camera.updateProjectionMatrix();
+    }
+
+    const lookBaseX = THREE.MathUtils.lerp(preset.lookAt[0], zoomExt.maxLookAt[0], zEase);
+    const lookBaseY = THREE.MathUtils.lerp(preset.lookAt[1], zoomExt.maxLookAt[1], zEase);
+    const lookBaseZ = THREE.MathUtils.lerp(preset.lookAt[2], zoomExt.maxLookAt[2], zEase);
+
+    const lookParallaxX = THREE.MathUtils.lerp(0.65, zoomExt.maxLookParallaxX, zEase);
+    const lookParallaxY = THREE.MathUtils.lerp(0.45, zoomExt.maxLookParallaxY, zEase);
+
     targetVec.set(
-      preset.lookAt[0] + px * 0.65,
-      preset.lookAt[1] - py * 0.45,
-      preset.lookAt[2]
+      lookBaseX + px * lookParallaxX + panX * zoomExt.maxPanX * panWeight,
+      lookBaseY - py * lookParallaxY + panY * zoomExt.maxPanY * panWeight,
+      lookBaseZ
     );
     camera.lookAt(targetVec);
+
+    if (ds) {
+      ds.fov = camera.fov;
+      ds.distanceRs = camera.position.distanceTo(bhPosVec) / BLACK_HOLE_CONFIG.scale;
+    }
   });
 
   return null;

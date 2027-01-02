@@ -2,17 +2,23 @@ import { useEffect, useRef } from 'react';
 import { useDeviceQuality } from './hooks/useDeviceQuality';
 import HorizonScene from './components/scene/HorizonScene';
 import HorizonForeground from './components/horizon/HorizonForeground';
+import DeepSpaceControlsHUD from './components/deepspace/DeepSpaceControlsHUD';
+import { createDeepSpaceState } from './components/deepspace/deepSpaceConfig';
 
 /**
  * Standalone cinematic scene: "Horizonte · Gargantua"
  * Real-time 3D Schwarzschild Gargantua 2.0 rising above a backlit Earth silhouette
- * with synchronized multi-plane depth parallax.
+ * with synchronized multi-plane depth parallax and additive Deep Space expansion.
  */
 export default function App() {
   const quality = useDeviceQuality();
 
   const pointerRef = useRef({ x: 0, y: 0 });
   const targetPointerRef = useRef({ x: 0, y: 0 });
+  const deepSpaceRef = useRef(null);
+  if (!deepSpaceRef.current) {
+    deepSpaceRef.current = createDeepSpaceState();
+  }
 
   useEffect(() => {
     if (quality.prefersReducedMotion) {
@@ -57,8 +63,9 @@ export default function App() {
 
   return (
     <main className="horizon-shell">
-      <HorizonScene quality={quality} pointerRef={pointerRef} />
-      <HorizonForeground pointerRef={pointerRef} quality={quality} />
+      <HorizonScene quality={quality} pointerRef={pointerRef} deepSpaceRef={deepSpaceRef} />
+      <HorizonForeground pointerRef={pointerRef} quality={quality} deepSpaceRef={deepSpaceRef} />
+      <DeepSpaceControlsHUD deepSpaceRef={deepSpaceRef} />
     </main>
   );
 }

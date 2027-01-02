@@ -219,3 +219,154 @@ body,
     display: none;
   }
 }
+
+/* Additive container for smooth Earth-to-Deep-Space camera transition */
+.horizon-earth-layers {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+
+/* Minimal cinematic Deep Space zoom controls (non-invasive overlay) */
+.ds-controls-hud {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right, 22px));
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  color: rgba(236, 204, 162, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+  pointer-events: auto;
+}
+
+.ds-hint {
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  color: rgba(232, 198, 152, 0.42);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ds-readout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ds-tag {
+  color: rgba(248, 222, 184, 0.76);
+}
+
+.ds-metric {
+  color: rgba(232, 192, 142, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-sep {
+  opacity: 0.38;
+}
+
+.ds-rail-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(232, 192, 142, 0.24);
+  border-radius: 999px;
+  background: rgba(6, 8, 16, 0.42);
+  color: rgba(246, 218, 178, 0.78);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.ds-btn:hover {
+  border-color: rgba(248, 214, 162, 0.58);
+  background: rgba(18, 16, 24, 0.68);
+  color: rgba(255, 236, 206, 0.96);
+}
+
+.ds-slider-wrap {
+  position: relative;
+  width: 112px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.ds-track {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: rgba(232, 192, 142, 0.20);
+  border-radius: 2px;
+}
+
+.ds-track-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(236, 186, 118, 0.48), rgba(255, 224, 174, 0.86));
+  border-radius: 2px;
+}
+
+.ds-track-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 232, 192, 0.92);
+  box-shadow: 0 0 8px rgba(255, 206, 134, 0.55);
+  transform: translate(-50%, -50%);
+}
+
+.ds-range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .ds-controls-hud {
+    right: 14px;
+    bottom: 12px;
+    gap: 4px;
+  }
+
+  .ds-hint {
+    display: none;
+  }
+
+  .ds-readout {
+    font-size: 8.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .ds-slider-wrap {
+    width: 84px;
+  }
+}

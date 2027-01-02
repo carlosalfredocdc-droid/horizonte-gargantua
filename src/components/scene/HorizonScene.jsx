@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA_CONFIG } from '../../config/universeConfig';
 import DeepSpace from './DeepSpace';
+import DeepSpaceEnvironment from '../deepspace/DeepSpaceEnvironment';
 import BlackHole from './BlackHole';
 import HorizonCamera from './HorizonCamera';
 import PostProcessing from './PostProcessing';
@@ -43,20 +44,21 @@ function Resolution({ quality, setDpr, ceiling }) {
   return null;
 }
 
-function Sky({quality, pointerRef}) {
+function Sky({quality, pointerRef, deepSpaceRef}) {
   const gl = useThree(s => s.gl);
   const hdr = quality.enablePostProcessing && gl.extensions.has('EXT_color_buffer_float');
   return (
     <>
-      <HorizonCamera quality={quality} pointerRef={pointerRef} />
+      <HorizonCamera quality={quality} pointerRef={pointerRef} deepSpaceRef={deepSpaceRef} />
       <BlackHole quality={quality} hdr={hdr} />
+      <DeepSpaceEnvironment quality={quality} hdr={hdr} deepSpaceRef={deepSpaceRef} />
       <DeepSpace quality={quality} />
       <PostProcessing enabled={hdr} />
     </>
   );
 }
 
-export default function HorizonScene({ pointerRef, quality }) {
+export default function HorizonScene({ pointerRef, quality, deepSpaceRef }) {
   const pixels = Math.max(1, window.innerWidth * window.innerHeight);
   const ceiling = Math.min(quality.maxDpr, Math.sqrt(quality.maxPixels / pixels));
   const [dpr, setDpr] = useState(ceiling);
@@ -67,12 +69,12 @@ export default function HorizonScene({ pointerRef, quality }) {
       <Canvas
         dpr={Math.min(dpr, ceiling)}
         frameloop={quality.prefersReducedMotion ? 'demand' : 'always'}
-        camera={{ position: initialCam.basePosition, fov: initialCam.fov, near: .1, far: 600 }}
+        camera={{ position: initialCam.basePosition, fov: initialCam.fov, near: .1, far: 5000 }}
         gl={{ antialias: false, alpha: false, depth: false,
           powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping }}
       >
         <Resolution quality={quality} setDpr={setDpr} ceiling={ceiling} />
-        <Sky quality={quality} pointerRef={pointerRef} />
+        <Sky quality={quality} pointerRef={pointerRef} deepSpaceRef={deepSpaceRef} />
       </Canvas>
     </div>
   );
