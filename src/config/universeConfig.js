@@ -29,7 +29,7 @@ export const UNIVERSE_COLORS = {
 
 export const BLACK_HOLE_CONFIG = {
   // Monumental horizon-grazing framing: massive wing sweeps across 90% of the sky
-  position: [24, -9, -74],
+  position: [24, 5, -74],
   // Classic Interstellar edge-on ~3.5° tilt viewed slightly from above + graceful diagonal sweep
   rotation: [0.135, 0.03, 0.16],
   // Large physical scale calibrated to the deeper camera distance so it dominates the sky
