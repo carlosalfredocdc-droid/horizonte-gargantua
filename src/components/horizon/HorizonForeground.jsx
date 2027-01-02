@@ -84,10 +84,10 @@ export default function HorizonForeground({ pointerRef, quality, deepSpaceRef })
           inner.style.transform =
             `translate3d(${shiftVw.toFixed(2)}vw, ${horizonShiftVh.toFixed(2)}vh, 0) scale(${earthScale.toFixed(4)})`;
 
-          const shouldMask = zEase > 0.025;
-          if (shouldMask !== wasMasked) {
-            inner.classList.toggle('is-zoomed', shouldMask);
-            wasMasked = shouldMask;
+          const shouldSwapToUnified = z > 0.001;
+          if (shouldSwapToUnified !== wasMasked) {
+            inner.classList.toggle('is-zoomed', shouldSwapToUnified);
+            wasMasked = shouldSwapToUnified;
           }
 
           // In Solo Gargantua mode, smoothly recede and dissolve the entire terrestrial stage

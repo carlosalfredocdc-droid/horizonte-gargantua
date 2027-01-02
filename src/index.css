@@ -258,23 +258,13 @@ body,
   will-change: transform;
 }
 
-/* Minimal tight side-only blend so the central scene meets the expanded WebGL lake
-   and solid soil seamlessly with zero transparency or double-grass ghosting */
-.horizon-earth-inner.is-zoomed {
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    #000 5%,
-    #000 95%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    #000 5%,
-    #000 95%,
-    transparent 100%
-  );
+/* During zoom-out, the unified full-width WebGL lake & photorealistic prairie replace
+   the cropped water/grass canvases cleanly (zero seams, zero cut edges, zero ghosting),
+   while the transparent midground (farmhouse, windmill, pickup) scales smoothly on top. */
+.horizon-earth-inner.is-zoomed .horizon-water-canvas,
+.horizon-earth-inner.is-zoomed .horizon-grass-canvas {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Subtle bottom button: "Ver Gargantua completo" */

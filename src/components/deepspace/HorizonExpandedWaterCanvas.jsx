@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { SHORE_FROM_BOTTOM, WATER_BAND_FRAC, WATER_BAND_MIN_PX, PARALLAX_SHORE_Y } from '../horizon/horizonLayout';
+import {
+  SHORE_FROM_BOTTOM,
+  WATER_BAND_FRAC,
+  WATER_BAND_MIN_PX,
+  PARALLAX_SHORE_Y,
+  getStructureScreenBounds,
+} from '../horizon/horizonLayout';
 
 const WATER_VERTEX_SHADER = /* glsl */ `
   attribute vec2 aPos;
@@ -13,8 +19,8 @@ const WATER_VERTEX_SHADER = /* glsl */ `
 `;
 
 // Exact dispersive-wave 3D raymarched water shader matching HorizonWaterCanvas.jsx
-// verbatim, extended across 100% viewport width and taller horizon band during zoom-out
-// (without duplicating the central building shadow reflections).
+// verbatim, rendering ONE single unbroken full-width lake with synchronized reflections
+// of the scaled farmhouse, pickup truck, and windmill during zoom-out.
 const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
@@ -27,6 +33,12 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uParallax;       // Smoothed pointer [-1..1]
   uniform float uIsPortrait;    // 1.0 on portrait, 0.0 on landscape
   uniform float uPanX;          // Horizontal pan offset in normalized screen space
+
+  // Synchronized normalized [0..1] X bounds of scaled midground structures
+  uniform vec2 uTruckX;         // (left, right)
+  uniform vec2 uHouseX;         // (left, right)
+  uniform vec4 uHouseLights;    // (porchLeft, porchRight, redDoorCenter, rightWinCenter)
+  uniform float uWindmillX;     // center X
 
   const float CAM_HEIGHT = 2.10;
 
@@ -129,25 +141,25 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
 
     float rx = 0.5 + (az / max(aspect, 0.5)) * 0.68;
 
-    float beamCenter = mix(0.32, 0.36, uIsPortrait) - uParallax.x * 0.015 - uPanX * 0.04;
-    float dBeam = (rx - beamCenter) / 0.18;
+    float beamCenter = mix(0.29, 0.34, uIsPortrait) - uParallax.x * 0.015 - uPanX * 0.04;
+    float dBeam = (rx - beamCenter) / 0.16;
     float beamCore = exp(-dBeam * dBeam);
 
-    float dBeamWide = (rx - (beamCenter + 0.06)) / 0.38;
+    float dBeamWide = (rx - (beamCenter + 0.06)) / 0.34;
     float beamWide = exp(-dBeamWide * dBeamWide);
 
-    float archCenter = mix(0.47, 0.48, uIsPortrait) - uParallax.x * 0.012 - uPanX * 0.03;
-    float dArch = (rx - archCenter) / 0.32;
+    float archCenter = mix(0.45, 0.46, uIsPortrait) - uParallax.x * 0.012 - uPanX * 0.03;
+    float dArch = (rx - archCenter) / 0.28;
     float archWash = exp(-dArch * dArch);
 
-    vec2 bhCenter = vec2(mix(0.60, 0.62, uIsPortrait) - uPanX * 0.03, 0.28);
+    vec2 bhCenter = vec2(mix(0.61, 0.63, uIsPortrait) - uPanX * 0.03, 0.28);
     vec2 dBH = (vec2(rx, el) - bhCenter) / vec2(0.24, 0.25);
     float bhDist = length(dBH);
     float bhShadow = 1.0 - smoothstep(0.45, 1.18, bhDist);
     float dRim = (bhDist - 1.04) / 0.22;
     float bhRim = exp(-dRim * dRim) * (1.0 - smoothstep(0.04, 0.30, el));
 
-    float dRight = (rx - (0.74 - uPanX * 0.03)) / 0.22;
+    float dRight = (rx - (0.74 - uPanX * 0.03)) / 0.18;
     float rightArch = exp(-dRight * dRight);
 
     float horizonTight = exp(-el * 5.8);
@@ -161,7 +173,7 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
     vec3 ivoryPeak   = vec3(3.40, 2.52, 1.38);
 
     vec3 col = nightSky;
-    col += darkBronze * (0.18 + 0.62 * beamWide + 0.38 * rightArch) * upperFade;
+    col += darkBronze * (0.16 + 0.62 * beamWide + 0.38 * rightArch) * upperFade;
     col += warmAmber  * (0.58 * archWash + 0.44 * beamWide + 0.28 * rightArch) * (0.22 + 0.78 * horizonBroad);
     col += moltenGold * (0.72 * beamCore + 0.38 * archWash + 0.42 * bhRim) * (0.18 + 0.82 * horizonTight);
     col += ivoryPeak  * (0.64 * beamCore + 0.20 * bhRim) * pow(max(horizonTight, 0.0001), 1.35);
@@ -183,7 +195,7 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
     float vFrac = clamp((yTop - uHorizonY) / waterBand, 0.0, 1.25);
 
     vec3 ro = vec3(uParallax.x * 0.72 + uPanX * 6.5, CAM_HEIGHT, 0.0);
-    vec3 rd = normalize(vec3((vUv.x - 0.5) * aspect * 1.12, -dy * 1.10, 1.32));
+    vec3 rd = normalize(vec3((vUv.x - 0.5) * aspect * 1.05, -dy * 1.18, 1.32));
 
     float hitT = traceWaterSurface(ro, rd, uTime);
     vec3 hitP = ro + rd * hitT;
@@ -206,11 +218,11 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
     float heightNorm = clamp((hC + 0.16) / 0.34, 0.0, 1.0);
     float troughAO = mix(0.26, 1.08, smoothstep(0.0, 0.85, heightNorm));
 
-    float sunX = mix(0.34, 0.38, uIsPortrait) - uParallax.x * 0.015 - uPanX * 0.04;
+    float sunX = mix(0.31, 0.35, uIsPortrait) - uParallax.x * 0.015 - uPanX * 0.04;
     vec3 Lmain = normalize(vec3((sunX - vUv.x) * aspect * 1.45, 0.135, 1.0));
     float slopeLit = smoothstep(-0.35, 0.55, dot(N, Lmain));
 
-    float dPath = (vUv.x - sunX) / 0.52;
+    float dPath = (vUv.x - sunX) / 0.48;
     float pathMask = exp(-dPath * dPath);
 
     vec3 abyssBlack  = vec3(0.006, 0.003, 0.002);
@@ -228,7 +240,7 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
     vec3 H1 = normalize(Lmain + V);
     float ndh1 = max(dot(N, H1), 0.0001) * (1.0 - .065 * smoothstep(38., 105., dist));
 
-    float archX = mix(0.47, 0.48, uIsPortrait) - uParallax.x * 0.012 - uPanX * 0.03;
+    float archX = mix(0.46, 0.47, uIsPortrait) - uParallax.x * 0.012 - uPanX * 0.03;
     vec3 Larch = normalize(vec3((archX - vUv.x) * aspect * 1.25, 0.18, 1.0));
     vec3 H2 = normalize(Larch + V);
     float ndh2 = max(dot(N, H2), 0.0001) * (1.0 - .052 * smoothstep(38., 105., dist));
@@ -244,6 +256,37 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
 
     waterCol += specular * (0.35 + 0.65 * slopeLit);
 
+    // Synchronized wave-broken reflections of the scaled farmhouse, pickup & windmill
+    float shoreProx = smoothstep(0.35, 1.0, vFrac);
+    float rxObj = vUv.x + N.x * (0.055 + 0.085 * (1.0 - shoreProx));
+    float facetBreak = smoothstep(-0.12, 0.28, N.z + 0.05) * smoothstep(0.20, 0.90, heightNorm);
+
+    float houseMask = smoothstep(uHouseX.x - 0.022, uHouseX.x + 0.018, rxObj)
+                    * (1.0 - smoothstep(uHouseX.y - 0.018, uHouseX.y + 0.022, rxObj));
+    float houseReflFade = pow(smoothstep(0.50, 1.0, vFrac), 1.6);
+    float waveBreak = 0.55 + 0.45 * smoothstep(-0.15, 0.55, N.z);
+    waterCol *= 1.0 - houseMask * houseReflFade * waveBreak * 0.38;
+
+    float winFade = pow(smoothstep(0.52, 1.0, vFrac), 1.25) * (0.22 + 0.78 * facetBreak);
+
+    float porchWinMask = smoothstep(uHouseLights.x - 0.012, uHouseLights.x + 0.008, rxObj)
+                       * (1.0 - smoothstep(uHouseLights.y - 0.008, uHouseLights.y + 0.012, rxObj));
+    float winOrganic = 0.48 + 0.52 * vnoise(vec2((rxObj - uHouseLights.x) * 42.0 + N.x * 6.0, hitP.z * 0.9 + uTime * 0.4));
+    waterCol += vec3(1.28, 0.66, 0.18) * porchWinMask * winOrganic * winFade * 0.46;
+
+    float dRed = (rxObj - uHouseLights.z) / 0.018;
+    waterCol += vec3(1.45, 0.28, 0.05) * exp(-dRed * dRed) * winFade * 0.58;
+
+    float dRWin = (rxObj - uHouseLights.w) / 0.013;
+    waterCol += vec3(1.32, 0.72, 0.22) * exp(-dRWin * dRWin) * winFade * 0.46;
+
+    float truckMask = smoothstep(uTruckX.x - 0.012, uTruckX.x + 0.012, rxObj)
+                    * (1.0 - smoothstep(uTruckX.y - 0.012, uTruckX.y + 0.012, rxObj));
+    waterCol *= 1.0 - truckMask * pow(smoothstep(0.76, 1.0, vFrac), 1.6) * waveBreak * 0.34;
+
+    float dMill = (rxObj - uWindmillX) / 0.009;
+    waterCol *= 1.0 - exp(-dMill * dMill) * pow(smoothstep(0.62, 1.0, vFrac), 1.5) * 0.18;
+
     float horizonFog = smoothstep(48.0, 158.0, dist);
     vec3 fogColor = mix(vec3(0.08, 0.036, 0.018), vec3(0.72, 0.38, 0.15), pathMask * 0.85);
     waterCol = mix(waterCol, fogColor, horizonFog * 0.42);
@@ -251,27 +294,32 @@ const EXPANDED_WATER_FRAGMENT_SHADER = /* glsl */ `
     float shoreJitter = hC * 0.010;
     float shoreNorm = (yTop - (uShoreY - 0.002 + shoreJitter)) / 0.009;
     float wetRim = exp(-shoreNorm * shoreNorm);
-    float dShoreL = (vUv.x - 0.43) / 0.46;
-    float shoreLight = 0.26 + 0.74 * exp(-dShoreL * dShoreL);
+    float dShoreL = (vUv.x - 0.43) / 0.44;
+    float shoreLight = (0.26 + 0.74 * exp(-dShoreL * dShoreL)) * (1.0 - houseMask * 0.48);
     waterCol += vec3(1.85, 1.12, 0.38) * wetRim * shoreLight * (0.35 + 0.65 * smoothstep(0.2, 0.85, heightNorm));
 
-    // Solid dark soil transition immediately below the shoreline (zero transparency!)
+    // Solid opaque soil handoff below shoreY
     float belowShore = smoothstep(uShoreY - 0.001 + shoreJitter, uShoreY + 0.010, yTop);
     waterCol = mix(waterCol, vec3(0.014, 0.007, 0.004), belowShore);
 
-    float edgeDist = max(abs(vUv.x - 0.48) * 1.44, 0.0001);
-    float edgeVignette = 1.0 - 0.28 * pow(edgeDist, 2.2);
-    waterCol *= clamp(edgeVignette, 0.56, 1.0);
+    float edgeDist = max(abs(vUv.x - 0.46) * 1.45, 0.0001);
+    float edgeVignette = 1.0 - 0.30 * pow(edgeDist, 2.2);
+    waterCol *= clamp(edgeVignette, 0.54, 1.0);
 
     vec3 mapped = acesFilmic(max(waterCol * vec3(.74, .64, .58), vec3(0.0)));
     mapped = pow(max(mapped, vec3(0.0001)), vec3(0.96));
     mapped += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
 
-    // Gentle top horizon feather; 100% OPAQUE everywhere else down to shoreY!
-    float topFade = smoothstep(0.0, 0.09, vFrac);
+    // Gentle top horizon mist feather; 100% solid opaque down past the shoreline
+    float topFade = smoothstep(0.0, 0.11, vFrac);
     gl_FragColor = vec4(mapped, topFade);
   }
 `;
+
+function smoothstep01(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
 
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
@@ -305,15 +353,10 @@ function createProgram(gl, vsSrc, fsSrc) {
   return program;
 }
 
-function smoothstep01(t) {
-  const x = Math.max(0, Math.min(1, t));
-  return x * x * (3 - 2 * x);
-}
-
 /**
- * Full-width expanded WebGL lake layer rendering the exact same dispersive-wave
- * 3D raymarched water texture as HorizonWaterCanvas during zoom-out.
- * Idle (zero draw calls) at zoom === 0 or when Solo Gargantua hides the Earth.
+ * Single unbroken full-width WebGL lake layer rendering the exact same dispersive-wave
+ * 3D raymarched water shader as HorizonWaterCanvas during zoom-out — complete with
+ * pixel-synced reflections of the scaled farmhouse, pickup truck, and windmill.
  */
 export default function HorizonExpandedWaterCanvas({ pointerRef, quality, deepSpaceRef }) {
   const canvasRef = useRef(null);
@@ -357,6 +400,10 @@ export default function HorizonExpandedWaterCanvas({ pointerRef, quality, deepSp
       uParallax: gl.getUniformLocation(program, 'uParallax'),
       uIsPortrait: gl.getUniformLocation(program, 'uIsPortrait'),
       uPanX: gl.getUniformLocation(program, 'uPanX'),
+      uTruckX: gl.getUniformLocation(program, 'uTruckX'),
+      uHouseX: gl.getUniformLocation(program, 'uHouseX'),
+      uHouseLights: gl.getUniformLocation(program, 'uHouseLights'),
+      uWindmillX: gl.getUniformLocation(program, 'uWindmillX'),
     };
 
     const isLowTier = quality.tier === 'mobile';
@@ -419,10 +466,17 @@ export default function HorizonExpandedWaterCanvas({ pointerRef, quality, deepSp
       const panX = ds?.panX || 0;
       const panY = ds?.panY || 0;
 
-      // Exact horizon/shoreline math synced with HorizonForeground & HorizonExpandedPrairieCanvas
       const minScale = isCompact ? 0.70 : 0.66;
       const earthScale = 1.0 - (1.0 - minScale) * zEase;
       const horizonShiftVh = (isCompact ? 1.8 : 2.2) * zEase - panY * 3.8 * zEase;
+      const shiftVw = (isCompact ? -0.8 : -2.2) * zEase - panX * 5.0 * zEase;
+
+      // Exact transform mapping matching .horizon-earth-inner (origin 60%, 67.3%)
+      const originX = width * 0.60;
+      const txPx = width * (shiftVw * 0.01);
+      const mapX = (x) => (originX + (x - originX) * earthScale + txPx) / Math.max(1, width);
+
+      const bounds = getStructureScreenBounds(width, height, quality.isPortrait, px);
 
       const baseHorizonFrac = 1 - SHORE_FROM_BOTTOM - WATER_BAND_FRAC;
       const baseWaterH = Math.max(height * WATER_BAND_FRAC, WATER_BAND_MIN_PX);
@@ -431,7 +485,7 @@ export default function HorizonExpandedWaterCanvas({ pointerRef, quality, deepSp
         height * (baseHorizonFrac + horizonShiftVh * 0.01) + py * PARALLAX_SHORE_Y * earthScale;
       const shoreY = scaledHorizonY + baseWaterH * earthScale;
 
-      // Expand water upward dramatically as you zoom out using the exact raymarched 3D shader!
+      // One single unbroken expansive lake stretching higher into the horizon as you zoom out!
       const extraWaterLift = baseWaterH * (isCompact ? 0.44 : 0.56) * zEase;
       const horizonY = Math.max(height * 0.50 + 2, scaledHorizonY - extraWaterLift);
 
@@ -448,6 +502,17 @@ export default function HorizonExpandedWaterCanvas({ pointerRef, quality, deepSp
       gl.uniform2f(loc.uParallax, px, py);
       gl.uniform1f(loc.uIsPortrait, quality.isPortrait ? 1.0 : 0.0);
       gl.uniform1f(loc.uPanX, panX * zEase);
+
+      gl.uniform2f(loc.uTruckX, mapX(bounds.truck.left), mapX(bounds.truck.right));
+      gl.uniform2f(loc.uHouseX, mapX(bounds.house.left), mapX(bounds.house.right));
+      gl.uniform4f(
+        loc.uHouseLights,
+        mapX(bounds.house.porchLeft),
+        mapX(bounds.house.porchRight),
+        mapX(bounds.house.redDoorCenter),
+        mapX(bounds.house.rightWinCenter)
+      );
+      gl.uniform1f(loc.uWindmillX, mapX(bounds.windmill.center));
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
