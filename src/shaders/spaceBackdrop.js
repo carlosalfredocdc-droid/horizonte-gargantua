@@ -89,15 +89,16 @@ export const spaceBackdropFragmentShader = /* glsl */ `
 
     // Atmospheric twilight scattering along the horizon driven by Gargantua's golden-amber backlight
     float horizonBand = exp(-pow(max(0.0, dir.y + 0.12) / 0.26, 1.55));
-    float centerGlow = exp(-pow((dir.x - 0.05) / 0.72, 2.0));
+    float centerGlow = exp(-pow(abs(dir.x - 0.05) / 0.72, 2.0));
     float lowHaze = exp(-pow(max(0.0, dir.y + 0.16) / 0.11, 1.6));
 
     // Subtle drifting high-altitude wispy twilight clouds catching warm backlight
     float cloudWisp = fbm(vec3(dir.x * 5.2 + uTime * 0.006, dir.y * 14.0, dir.z * 3.0));
     float wisps = smoothstep(0.38, 0.82, cloudWisp) * horizonBand * 0.35;
 
-    col += uHorizonWarm * horizonBand * (0.28 + 0.42 * centerGlow + wisps);
-    col += uHorizonGold * lowHaze * (0.20 + 0.38 * centerGlow);
+    col += vec3(.019,.024,.018) + vec3(.018,.013,.011)*cloudA;
+    col += mix(uHorizonWarm, vec3(.26,.154,.109), .68) * horizonBand * (0.18 + 0.20 * centerGlow + wisps*.62);
+    col += uHorizonGold * lowHaze * (.056 + .152 * centerGlow);
 
     float dither = (ditherHash(gl_FragCoord.xy) - 0.5) / 255.0;
     col += vec3(dither);
