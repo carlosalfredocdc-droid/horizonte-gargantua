@@ -81,15 +81,16 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
 
     // Atmospheric twilight scattering along the horizon driven by Gargantua's golden-amber backlight
     float horizonBand = exp(-pow(max(0.0, dir.y + 0.12) / 0.26, 1.55));
-    float centerGlow = exp(-pow((dir.x - 0.05) / 0.72, 2.0));
+    float centerGlow = exp(-pow(abs(dir.x - 0.05) / 0.72, 2.0));
     float lowHaze = exp(-pow(max(0.0, dir.y + 0.16) / 0.11, 1.6));
 
     // Subtle drifting high-altitude wispy twilight clouds catching warm backlight
     float cloudWisp = fbm(vec3(dir.x * 5.2 + uTime * 0.006, dir.y * 14.0, dir.z * 3.0));
     float wisps = smoothstep(0.38, 0.82, cloudWisp) * horizonBand * 0.35;
 
-    col += uHorizonWarm * horizonBand * (0.28 + 0.42 * centerGlow + wisps);
-    col += uHorizonGold * lowHaze * (0.20 + 0.38 * centerGlow);
+    col += vec3(.019,.024,.018) + vec3(.018,.013,.011)*cloudA;
+    col += mix(uHorizonWarm, vec3(.26,.154,.109), .68) * horizonBand * (0.18 + 0.20 * centerGlow + wisps*.62);
+    col += uHorizonGold * lowHaze * (.056 + .152 * centerGlow);
 
     float dither = (ditherHash(gl_FragCoord.xy) - 0.5) / 255.0;
     col += vec3(dither);
@@ -213,6 +214,21 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
   }
 
+  float sqrBH(float a) { return a * a; }
+
+  // Continuous fine dust in local disk coordinates. Fine octaves are
+  // suppressed in the most compressed parts of the lensed image.
+  float flowNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 t = fract(p);
+    t = t*t*(3.0-2.0*t);
+    vec4 a = fract(vec4(i.x, i.x+1.0, i.x, i.x+1.0)*0.1031);
+    vec4 b = fract(vec4(i.y, i.y, i.y+1.0, i.y+1.0)*0.11369);
+    vec4 k = (a + b + .29)*(a * b + 13.13);
+    a = fract(k*(a + b + 33.33));
+    return mix(mix(a.x, a.y, t.x), mix(a.z, a.w, t.x), t.y);
+  }
+
   float hash31(vec3 p) {
     p = fract(p * 0.1031);
     p += dot(p, p.yzx + 33.33);
@@ -330,16 +346,17 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
 
     // Crisp luminous ISCO inner rim + long silky, organically feathered outer taper
     float innerEdge = smoothstep(uDiskInner, uDiskInner + 0.34, r);
-    float outerEdgeBase = pow(smoothstep(1.0, 0.02, rNorm), 1.65);
+    float outerEdgeBase = pow(1.0-smoothstep(0.02, 1.0, rNorm), 1.65);
 
     vec2 unitXZ = hitP.xz / max(r, 0.0001);
 
     // Differential Keplerian orbital shear (plasma orbits toward +Z camera on LEFT side x < 0)
-    float omegaFast = uSpinSpeed / pow(rNorm + 0.14, 1.28);
-    float omegaSlow = uSpinSpeed * 0.54 / pow(rNorm + 0.28, 1.04);
-
-    float twistA = -(uTime * omegaFast + 6.4 * pow(1.0 - rNorm, 1.48));
-    float twistB = -(uTime * omegaSlow + 3.5 * pow(1.0 - rNorm, 1.18));
+    // Bounded shear prevents the threads turning into moiré over long runs.
+    float omegaSlow = uSpinSpeed * 0.075;
+    float turn = uTime * omegaSlow;
+    float twistA = -(turn*1.56 + 5.2*pow(1.0-rNorm, 1.48)
+      + 0.46*sin(uTime*0.093-rNorm*6.0));
+    float twistB = -(turn + 3.5*pow(1.0-rNorm, 1.18));
 
     vec2 rotA = rotate2D(unitXZ, twistA);
     vec2 rotB = rotate2D(unitXZ, twistB);
@@ -383,6 +400,22 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
       * smoothstep(0.10, 0.40, rNorm)
       * (0.50 + 0.50 * fineDetailWeight);
 
+    // Stretched, irregular strands on the same geodesic intersections.
+    float along = dot(rotB, vec2(8.31, 4.27));
+    float whirl = flowNoise(vec2(along*1.4, log(r)*10.4+1.7*macroStreams));
+    float radial = log(r)*42.0 + 1.72*macroStreams + 1.65*midStreams + .64*whirl;
+    vec2 p = vec2(along,radial);
+    float drift = flowNoise(p*vec2(1.2,0.56) + macroStreams);
+    float ribbon = flowNoise(p*vec2(1.85,1.15) + vec2(midStreams,drift)*1.74);
+    float fiber = flowNoise(p*vec2(3.8,2.65) + vec2(drift,ribbon)*1.3);
+    float grit = flowNoise(p*vec2(9.5,6.25) + vec2(ribbon,fiber)*1.23);
+    float resolve = (0.49+0.51*fineDetailWeight)*(highDetail ? 1.0 : 0.40);
+    if (!highDetail) fiber = mix(.5,fiber,.72);
+    float strata = .20*drift+.31*ribbon+.31*fiber+.18*mix(.5,grit,resolve);
+    float threads = exp((strata-.50)*4.4);
+    float cleft = smoothstep(.45,.72,1.-.62*ribbon-.38*drift);
+    darkVeins = clamp(darkVeins*.53+cleft*.65,0.,1.);
+
     // 4. Exact Relativistic Doppler & Gravitational Redshift g-factor
     vec3 velTangent = normalize(vec3(unitXZ.y, 0.0, -unitXZ.x));
     float cosTheta = dot(velTangent, -rdNorm);
@@ -399,6 +432,10 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     float observedTemp = clamp(baseTemp * pow(gFactor, 0.84), 0.02, 1.38);
 
     vec3 col = blackbodyColor(observedTemp);
+    // An ivory-white inner face, dusty rose penumbra and copper edge.
+    vec3 pearl = mix(vec3(1.0,.71,.57),vec3(1.0,.935,.938),
+                     smoothstep(.37,.97,observedTemp));
+    col = mix(col,pearl,.80*(1.-smoothstep(.18,.76,rNorm)));
     // Warm ember-smoke attenuation at the outer wings (no purple cast)
     col = mix(col, uColorViolet, smoothstep(0.76, 1.0, rNorm) * 0.52);
 
@@ -413,6 +450,15 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     float bolometricBoost = pow(gFactor, 2.0);
     float radiance = (0.94 + innerBlaze * 1.85 + hotFilaments * 0.86) * bolometricBoost * dustOcclusion;
 
+    float fall = (1.0-smoothstep(.08,.69,rNorm));
+    radiance *= (.32+1.06*threads)*(.43+1.01*fall);
+    radiance *= 1.0 - .41*cleft;
+    float filament = flowNoise(vec2(along*22.4+uTime*.046,radial*3.46)+vec2(whirl,fiber)*1.67);
+    radiance *= mix(1.0, .30+filament*1.44, resolve);
+    if (cameraPosition.z > 30.0) {
+      radiance *= 1.0-.49*smoothstep(.31,.95,unitXZ.y);
+    }
+    col = mix(col, vec3(1.,.655,.445),smoothstep(.22,.49,rNorm)*.26);
     return vec4(col * radiance * opacity, opacity);
   }
 
@@ -439,7 +485,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     if (disc < 0.0) discard;
     float tStart = max(0.0, -roDotRd - sqrt(disc));
 
-    float jitterScale = 0.28 * smoothstep(0.05, 0.32, abs(b - bCrit));
+    float jitterScale = 0.032 * smoothstep(0.05, 0.32, abs(b - bCrit));
     float jitter = (ign(gl_FragCoord.xy) - 0.5) * jitterScale;
     vec3 pos = ro + rd * max(0.0, tStart + jitter);
     vec3 vel = rd;
@@ -514,7 +560,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     }
 
     // Analytical anti-aliased Event Horizon silhouette
-    float analyticalHorizon = smoothstep(bCrit + aaB * 1.2, bCrit - aaB * 1.2, b);
+    float analyticalHorizon = 1.0-smoothstep(bCrit-aaB*1.2,bCrit+aaB*1.2,b);
     float horizonMask = hitHorizon ? 1.0 : analyticalHorizon;
 
     // Screen-Space Anti-Aliased Dual Photon Ring (n = ∞ critical curve + n = 1 Doppler-asymmetric sub-ring)
@@ -524,13 +570,13 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     float leftSide = clamp(dot(radialScreen, approachAxis), -1.0, 1.0);
     float ringDoppler = clamp(1.0 + leftSide * 0.44, 0.50, 1.46);
 
-    float ringSigma = max(0.024, aaB * 1.05);
+    float ringSigma = max(0.012, aaB * 0.79);
     float photonDist = abs(b - bCrit);
     float primaryPhotonRing = exp(-pow(photonDist / ringSigma, 2.0)) * (1.65 * clamp(0.036 / ringSigma, 0.72, 1.15));
 
-    float subRingSigma = max(0.072, aaB * 1.45);
-    float secondarySubRing = exp(-pow((b - (bCrit + 0.115)) / subRingSigma, 2.0))
-      * 0.34
+    float subRingSigma = max(0.048, aaB * 1.20);
+    float secondarySubRing = exp(-sqrBH((b - (bCrit + 0.095)) / subRingSigma))
+      * 0.084
       * smoothstep(bCrit - aaB, bCrit + aaB * 1.5, b)
       * clamp(0.76 + leftSide * 0.54, 0.32, 1.38);
 
@@ -552,7 +598,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
       float deflection = clamp(1.0 - dot(straightWorldDir, escapedWorldDir), 0.0, 2.0);
 
       lensSkyAlpha = (1.0 - horizonMask)
-        * smoothstep(4.10, bCrit + 0.18, b)
+        * (1.0-smoothstep(bCrit+0.18,4.10,b))
         * smoothstep(bCrit - aaB, bCrit + aaB * 1.4, b)
         * 0.88;
 
@@ -560,7 +606,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
       vec3 lensedCosmos = sampleLensedCosmos(escapedWorldDir, b, bCrit, lensSkyAlpha, highDetail, starSpark);
 
       float einsteinStarWeight = (1.0 - horizonMask)
-        * smoothstep(8.4, 3.1, b)
+        * (1.0-smoothstep(3.1,8.4,b))
         * smoothstep(0.005, 0.11, deflection);
 
       vec3 lensedContrib = mix(lensedCosmos - uSpaceVoid, lensedCosmos, lensSkyAlpha);
@@ -572,7 +618,7 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     float coreProximity = exp(-max(0.0, b - bCrit * 0.85) * 0.25);
     float shadowVeil = mix(
       0.028 * exp(-max(0.0, b - bCrit) * 0.52),
-      0.0012 * exp(-pow((bCrit - b) / 0.45, 2.0)),
+      0.0012 * exp(-sqrBH((bCrit - b) / 0.45)),
       horizonMask
     );
     vec3 veilTint = mix(vec3(0.05, 0.08, 0.16), uColorGold, 0.24);
@@ -582,12 +628,83 @@ import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{a as t,c as n,i as r,n
     float equatorHaze = exp(-closestAnyY * 0.85) * coreProximity * 0.072 * (0.04 + 0.96 * outsideShadow);
     accumColor += mix(uColorAmber, uColorGold, 0.56) * equatorHaze * (0.32 + 0.68 * transmittance);
 
+    // Forward scattering in the ionized atmosphere above the disk.
+    // Use the projected disk axes, not a fixed screen-space line.
+    vec3 axis = normalize(-ro);
+    vec3 tangent = normalize(cross(axis,diskSpinAxis));
+    vec3 pole = cross(tangent,axis);
+    vec2 screen = vec2(dot(rd,tangent),dot(rd,pole))*length(ro)/max(.15,dot(axis,rd));
+    float delta = b-bCrit;
+    float arch = exp(-sqrBH((delta-.42)/.86));
+    float penumbra = exp(-abs(delta)*3.3);
+    float approach = smoothstep(-.72,.92,leftSide);
+    vec3 ivory = vec3(1.0,.825,.756);
+    vec3 dusk = vec3(.70,.54,.47);
+    accumColor += ivory*arch*(.082+.19*approach) + vec3(.97,.89,.88)*penumbra*.139;
+    accumColor += dusk*.077*exp(-sqrBH((delta-.78)/2.25))*
+                    (.46+.54*approach)*(1.0-.58*horizonMask);
+
+    // The near edge picks up elongated plumes while the far arc stays soft.
+    float x = screen.x;
+    // The wide portrait lens sees the actual near face above the skyline.
+    // Align the forward glow to that face instead of drawing a second band.
+    bool wideLens = cameraPosition.z > 30.0;
+    float h = wideLens ? screen.y + 1.38 - .013*x : screen.y - .51 - .083*x;
+    float widthAA = max(fwidth(h),.001);
+    float envelope = exp(-sqrBH(h/.70)) * exp(-sqrBH((x+.4)/6.8)) * (wideLens ? .51 : 1.);
+    if(envelope > .001) {
+      float drift = x*.76-uTime*.035;
+      float cloud = flowNoise(vec2(drift,h*4.2));
+      float lane = flowNoise(vec2(drift*3.2,h*15.4)+cloud*1.78);
+      float dust = flowNoise(vec2(drift*8.4,h*43.)+lane*1.68);
+      float grains = flowNoise(vec2(drift*24.6,h*85.2)+vec2(dust,lane)*2.19);
+      grains = mix(grains,.5,smoothstep(.012,.041,widthAA));
+      float cloudMix = .19*cloud+.26*lane+.32*dust+.23*grains;
+      float smoke = exp((cloudMix-.54)*5.45);
+      float contact = exp(-sqrBH((x+3.05)/1.42));
+      float width = .116+.026*abs(x);
+      float streak = exp(-sqrBH((h+(cloud-.5)*.046)/width));
+      float tail = smoothstep(-7.3,-2.7,x);
+      vec3 tone = mix(vec3(.69,.286,.127),ivory,tail);
+      float scatter = (.22+contact*1.45)*(.31+smoke*.69);
+      float core = .19*exp(-sqrBH(h/.38)) + .62*streak;
+      float edgeScale = smoothstep(-5.6,-1.45,x);
+      accumColor += tone*envelope*(scatter*(.21+streak*1.85)+.06*smoke);
+      accumColor += ivory*core*edgeScale*envelope*(.68+.6*smoke);
+      accumColor += ivory*.16*edgeScale*envelope;
+      accumColor += vec3(.53,.245,.115)*tail*contact*smoke*.41*exp(-sqrBH((h+.38)/.47));
+    }
+
     // Premultiplied Alpha Compositing
-    float outerFade = smoothstep(maxTraceR, maxTraceR * 0.78, b);
+    float outerFade = 1.0-smoothstep(maxTraceR*0.78,maxTraceR,b);
     accumColor *= outerFade;
 
     float diskAndLensAlpha = clamp((1.0 - transmittance * (1.0 - lensSkyAlpha)) * outerFade, 0.0, 0.99);
     float outAlpha = max(horizonMask, diskAndLensAlpha);
+
+    // A tiny backlit sphere gives the bright edge a distant scale cue.
+    // It follows the view ray and uses the same perspective as the sky.
+    vec3 eyeRay = normalize(vWorldPos-cameraPosition);
+    vec2 moonCenter = wideLens ? vec2(-.019,.362) : vec2(-.226,.174);
+    float moonRadius = wideLens ? .0116 : .0143;
+    vec2 face = (eyeRay.xy/max(.01,-eyeRay.z)-moonCenter)/moonRadius;
+    float rho = length(face);
+    float edge = max(.012,fwidth(rho)*.68);
+    float coverage = 1.0-smoothstep(1.0-edge,1.0+edge,rho);
+    if(coverage>.001) {
+      float z = sqrt(max(0.,1.-rho*rho));
+      float diffuse = max(0.,dot(vec3(face,z),normalize(vec3(.68,-.25,-.88))));
+      float crescent = exp(-sqrBH((rho-.91)/max(.092,edge))) * smoothstep(.15,.9,face.x-.30*face.y);
+      vec3 moonLight = vec3(.0068,.007,.009) + ivory*(.16*diffuse+.37*crescent);
+      accumColor = mix(accumColor,moonLight,coverage);
+      outAlpha = mix(outAlpha,1.,coverage);
+    }
+
+    // Mobile skips the floating-point composer. Roll off its bright filaments here.
+    if (!highDetail) {
+      vec3 a = max(vec3(0.),accumColor)*1.15;
+      accumColor = clamp((a*(2.51*a+.03))/(a*(2.43*a+.59)+.14),0.,1.);
+    }
 
     if (outAlpha < 0.002 && max(accumColor.r, max(accumColor.g, accumColor.b)) < 0.002) {
       discard;
