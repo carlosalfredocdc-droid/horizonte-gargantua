@@ -1,510 +1,539 @@
+import { useEffect, useState } from 'react';
+import HorizonWaterCanvas from './HorizonWaterCanvas';
+import HorizonGrassCanvas from './HorizonGrassCanvas';
+
 /**
- * Multi-plane backlit Earth silhouette scene ("a contraluz de Gargantua").
- * Uses true atmospheric perspective, Gargantua-aligned rim lighting, long grounded cast shadows,
- * subtle wind/lamp animations, and depth-layered parallax synchronized with the 3D camera.
+ * Multi-plane backlit lakeside prairie foreground ("a contraluz de Gargantua").
  *
  * Depth order (back -> front):
- *  1. Horizon atmospheric mist & distant prairie ridge
- *  2. Far wooden farmhouse (left-mid distance, glowing window, faint drifting chimney smoke, cast shadow)
- *  3. Midground pickup truck (right-mid, golden backlit rim, faint taillight, long cast shadow)
- *  4. Foreground centered person looking out at Gargantua (subtle breathing/coat sway, rim light, long cast shadow)
- *  5. Immediate foreground swaying prairie grass blades
+ *  1. Animated reflective lake/water plane & warm horizon mist (HorizonWaterCanvas)
+ *  2. Midground shoreline silhouettes & lit 3/4 architecture:
+ *     - Classic spinning farm windmill nestled behind the homestead
+ *     - Centered vintage square-body pickup truck on the glowing shoreline
+ *     - 3/4 perspective farmhouse on the right with dormers, porch, chimney & warm glowing windows
+ *  3. Animated multi-layer backlit prairie grass field swaying in traveling wind waves (HorizonGrassCanvas)
+ *  4. Subtle cinematic telemetry HUD & vignette
  */
-export default function HorizonForeground({ isPortrait = false }) {
-  const viewBox = isPortrait ? '430 -620 745 1520' : '0 0 1600 900';
-  const preserveAspect = isPortrait ? 'xMidYMax meet' : 'xMidYMax slice';
+export default function HorizonForeground({ pointerRef, quality }) {
+  const isPortrait = quality?.isPortrait ?? false;
+  const [hudStats, setHudStats] = useState({ elapsed: '00:00:00', fps: 60 });
+
+  useEffect(() => {
+    let rafId = 0;
+    const start = performance.now();
+    let frameCount = 0;
+    let lastSample = start;
+    let measuredFps = 60;
+
+    const tick = (now) => {
+      frameCount += 1;
+      const dt = now - lastSample;
+      if (dt >= 500) {
+        measuredFps = Math.max(1, Math.min(240, Math.round((frameCount * 1000) / dt)));
+        frameCount = 0;
+        lastSample = now;
+
+        const totalSec = Math.floor((now - start) / 1000);
+        const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const secs = String(totalSec % 60).padStart(2, '0');
+        setHudStats({ elapsed: `${hrs}:${mins}:${secs}`, fps: measuredFps });
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  // Desktop frames full 1600-wide horizon; portrait frames truck + windmill + farmhouse cleanly
+  const viewBox = isPortrait ? '590 0 820 340' : '0 0 1600 340';
 
   return (
     <div className="horizon-stage" aria-hidden="true">
-      {/* Warm golden-amber atmospheric horizon mist wrapping Gargantua's lower light */}
-      <div className="horizon-atmo-glow" />
+      {/* === LAYER 1: ANIMATED REFLECTIVE WATER & HORIZON ATMOSPHERE === */}
+      <HorizonWaterCanvas pointerRef={pointerRef} quality={quality} />
 
-      {/* Main responsive backlit landscape SVG (anchored to bottom, adapts cleanly to desktop & phone) */}
-      <svg
-        className="horizon-svg"
-        viewBox={viewBox}
-        preserveAspectRatio={preserveAspect}
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          {/* Distant horizon warm rim fade */}
-          <linearGradient id="farHillGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1b1214" />
-            <stop offset="22%" stopColor="#0d0a0f" />
-            <stop offset="100%" stopColor="#050508" />
-          </linearGradient>
+      {/* === LAYER 2: MIDGROUND WINDMILL, PICKUP TRUCK & 3/4 FARMHOUSE === */}
+      <div className="horizon-midground-wrap">
+        <svg
+          className="horizon-midground-svg"
+          viewBox={viewBox}
+          preserveAspectRatio="xMidYMax meet"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            {/* Warm golden backlit rim gradient */}
+            <linearGradient id="rimGold" x1="0" y1="0" x2="1" y2="0.4">
+              <stop offset="0%" stopColor="#fff0cf" stopOpacity="0.95" />
+              <stop offset="48%" stopColor="#f0b66e" stopOpacity="0.68" />
+              <stop offset="100%" stopColor="#945024" stopOpacity="0.18" />
+            </linearGradient>
 
-          {/* Midground dry prairie ground gradient catching faint golden bounce light near horizon */}
-          <linearGradient id="groundGrad" x1="0.52" y1="0" x2="0.48" y2="1">
-            <stop offset="0%" stopColor="#261914" />
-            <stop offset="14%" stopColor="#120d10" />
-            <stop offset="48%" stopColor="#08070b" />
-            <stop offset="100%" stopColor="#030306" />
-          </linearGradient>
+            {/* Roof slope catching warm ambient Gargantua glow on the left fading to deep umber */}
+            <linearGradient id="houseRoofLeft" x1="0" y1="0.15" x2="1" y2="0.88">
+              <stop offset="0%" stopColor="#422411" />
+              <stop offset="32%" stopColor="#2a150a" />
+              <stop offset="72%" stopColor="#170b06" />
+              <stop offset="100%" stopColor="#0f0704" />
+            </linearGradient>
 
-          {/* Long soft cast shadow gradient away from Gargantua */}
-          <linearGradient id="castShadowGrad" x1="0.5" y1="0" x2="0.2" y2="1">
-            <stop offset="0%" stopColor="#010103" stopOpacity="0.82" />
-            <stop offset="65%" stopColor="#010103" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#010103" stopOpacity="0" />
-          </linearGradient>
+            {/* Right gable roof overhang shadow */}
+            <linearGradient id="houseRoofRight" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1f0f08" />
+              <stop offset="100%" stopColor="#0a0503" />
+            </linearGradient>
 
-          {/* Golden Gargantua contraluz rim-light stroke gradient */}
-          <linearGradient id="rimLightGold" x1="0.5" y1="0" x2="0.5" y2="1">
-            <stop offset="0%" stopColor="#ffdfba" stopOpacity="0.92" />
-            <stop offset="45%" stopColor="#e8a464" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#a05a32" stopOpacity="0" />
-          </linearGradient>
+            {/* Left porch clapboard wall subtly warmed by indoor window light */}
+            <linearGradient id="houseSideWall" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#160a05" />
+              <stop offset="52%" stopColor="#261309" />
+              <stop offset="100%" stopColor="#1a0c06" />
+            </linearGradient>
 
-          {/* Subtle backlit horizon atmospheric bloom */}
-          <radialGradient id="horizonSunMist" cx="54%" cy="62%" r="48%">
-            <stop offset="0%" stopColor="#ffd8a8" stopOpacity="0.24" />
-            <stop offset="40%" stopColor="#d98c4a" stopOpacity="0.11" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-          </radialGradient>
+            {/* Front/right 3/4 gable facade */}
+            <linearGradient id="houseFrontWall" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#190c06" />
+              <stop offset="60%" stopColor="#110804" />
+              <stop offset="100%" stopColor="#090403" />
+            </linearGradient>
 
-          {/* Soft glow filter for house window & pickup light */}
-          <filter id="softWarmGlow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="4.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
+            {/* Bright cozy warm window glass gradient */}
+            <linearGradient id="windowCream" x1="0.5" y1="0" x2="0.5" y2="1">
+              <stop offset="0%" stopColor="#fff7e2" />
+              <stop offset="55%" stopColor="#ffdfa4" />
+              <stop offset="100%" stopColor="#f2a858" />
+            </linearGradient>
 
-          {/* Subtle smoke blur */}
-          <filter id="smokeBlur" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="5" />
-          </filter>
+            {/* Warm amber-red hearth glow for right entry doorway & center porch window */}
+            <radialGradient id="hearthRedGlow" cx="50%" cy="46%" r="62%">
+              <stop offset="0%" stopColor="#ff8842" />
+              <stop offset="48%" stopColor="#c43b16" />
+              <stop offset="100%" stopColor="#561408" />
+            </radialGradient>
 
-          {/* Grounded shadow blur */}
-          <filter id="shadowBlur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4.5" />
-          </filter>
-        </defs>
+            {/* Warm window light spill cast down onto porch floor & ground */}
+            <radialGradient id="porchSpill" cx="50%" cy="30%" r="55%">
+              <stop offset="0%" stopColor="#ffca7a" stopOpacity="0.46" />
+              <stop offset="55%" stopColor="#d47a32" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+            </radialGradient>
 
-        {/* Atmospheric scatter mist hugging the horizon line */}
-        <rect x="0" y="340" width="1600" height="560" fill="url(#horizonSunMist)" />
+            {/* Soft warm glow filter for lit farmhouse windows */}
+            <filter id="windowWarmGlow" x="-65%" y="-65%" width="230%" height="230%">
+              <feGaussianBlur stdDeviation="4.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
 
-        {/* === LAYER 1: FAR HORIZON RIDGE (Parallax 0.25x) === */}
-        <g className="layer-far">
-          <path
-            d="M -60 636 Q 180 618 420 627 T 920 623 T 1360 629 T 1660 622 L 1660 940 L -60 940 Z"
-            fill="url(#farHillGrad)"
-          />
-          {/* Thin sunlit horizon rim grazing the distant prairie ridge */}
-          <path
-            d="M -60 636 Q 180 618 420 627 T 920 623 T 1360 629 T 1660 622"
-            fill="none"
-            stroke="#f2c088"
-            strokeOpacity="0.28"
-            strokeWidth="1.6"
-          />
+            {/* Stronger warm halo for porch spill & hearth light */}
+            <filter id="softHalo" x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="6.5" />
+            </filter>
+          </defs>
 
-          {/* Distant wispy windbreak trees on far left & right horizon */}
-          <path
-            d="M 118 628 C 122 608 134 606 138 627 M 142 627 C 148 602 166 600 172 626 M 1390 627 C 1396 608 1412 606 1418 627 M 1426 626 C 1434 611 1446 610 1451 626"
-            fill="#0d0a10"
-          />
-        </g>
+          {/* --- 2A. DISTANT FARM WINDMILL (kept behind the homestead left-rear) --- */}
+          <g className="layer-windmill">
+            <g transform="translate(992, 194)">
+              {/* Ground contact shadow */}
+              <ellipse cx="0" cy="144" rx="22" ry="3.2" fill="#060302" opacity="0.82" />
 
-        {/* === LAYER 2: MAIN GROUND PLANE & FAR WOODEN FARMHOUSE (Parallax 0.45x) === */}
-        <g className="layer-house">
-          {/* Mid-far rolling prairie earth */}
-          <path
-            d="M -60 644 Q 320 635 760 640 T 1660 645 L 1660 940 L -60 940 Z"
-            fill="url(#groundGrad)"
-          />
-          {/* Subtle golden horizon reflection across the dusty flat */}
-          <ellipse cx="835" cy="656" rx="460" ry="18" fill="#e6a364" opacity="0.09" />
+              {/* Slender tapered 4-leg steel lattice tower */}
+              <g stroke="#140b07" strokeLinecap="round" fill="none">
+                {/* Main outer legs */}
+                <line x1="-15" y1="144" x2="-3.4" y2="6" strokeWidth="2.1" />
+                <line x1="15" y1="144" x2="3.4" y2="6" strokeWidth="2.1" />
+                {/* Inner perspective legs */}
+                <line x1="-7" y1="144" x2="-1.6" y2="6" strokeWidth="1.2" opacity="0.8" />
+                <line x1="7" y1="144" x2="1.6" y2="6" strokeWidth="1.2" opacity="0.8" />
 
-          {/* Far wooden fence line receding left */}
-          <g stroke="#140f12" strokeWidth="1.5" opacity="0.82">
-            <line x1="360" y1="646" x2="650" y2="646" />
-            <line x1="360" y1="651" x2="650" y2="651" />
-            <line x1="395" y1="641" x2="395" y2="656" />
-            <line x1="440" y1="641" x2="440" y2="656" />
-            <line x1="485" y1="641" x2="485" y2="656" />
-            <line x1="605" y1="641" x2="605" y2="656" />
-            <line x1="644" y1="642" x2="644" y2="656" />
-          </g>
+                {/* Horizontal girts & cross-bracing */}
+                <line x1="-13.2" y1="122" x2="13.2" y2="122" strokeWidth="1.15" />
+                <line x1="-11.0" y1="96" x2="11.0" y2="96" strokeWidth="1.15" />
+                <line x1="-8.8" y1="70" x2="8.8" y2="70" strokeWidth="1.1" />
+                <line x1="-6.6" y1="45" x2="6.6" y2="45" strokeWidth="1.05" />
+                <line x1="-4.8" y1="24" x2="4.8" y2="24" strokeWidth="1.0" />
 
-          {/* WOODEN FARMHOUSE (placed farther away on the left-mid ridge for true spatial depth) */}
-          <g transform="translate(502, 588) scale(0.78)">
-            {/* Long cast shadow stretching forward-left away from Gargantua */}
-            <polygon
-              points="18,74 134,74 -72,126 -142,112"
-              fill="url(#castShadowGrad)"
-              filter="url(#shadowBlur)"
-            />
+                {/* X-braces */}
+                <line x1="-13" y1="122" x2="11" y2="96" strokeWidth="0.9" opacity="0.85" />
+                <line x1="13" y1="122" x2="-11" y2="96" strokeWidth="0.9" opacity="0.85" />
+                <line x1="-11" y1="96" x2="8.8" y2="70" strokeWidth="0.9" opacity="0.85" />
+                <line x1="11" y1="96" x2="-8.8" y2="70" strokeWidth="0.9" opacity="0.85" />
+                <line x1="-8.8" y1="70" x2="6.6" y2="45" strokeWidth="0.85" opacity="0.85" />
+                <line x1="8.8" y1="70" x2="-6.6" y2="45" strokeWidth="0.85" opacity="0.85" />
+                <line x1="-6.6" y1="45" x2="4.8" y2="24" strokeWidth="0.8" opacity="0.85" />
+                <line x1="6.6" y1="45" x2="-4.8" y2="24" strokeWidth="0.8" opacity="0.85" />
+              </g>
 
-            {/* Whisper-subtle chimney smoke drifting with the twilight breeze */}
-            <g className="house-smoke" filter="url(#smokeBlur)">
-              <path
-                d="M 102 8 C 106 -8 124 -16 142 -24 C 158 -31 178 -34 196 -42"
-                fill="none"
-                stroke="#d6b292"
-                strokeOpacity="0.16"
-                strokeWidth="7"
-                strokeLinecap="round"
+              {/* Warm golden backlight rim along left tower leg */}
+              <line
+                x1="-15.3"
+                y1="142"
+                x2="-3.6"
+                y2="6"
+                stroke="#f8cc8e"
+                strokeOpacity="0.52"
+                strokeWidth="0.95"
               />
-            </g>
 
-            {/* Chimney */}
-            <rect x="97" y="10" width="9" height="22" fill="#0b080d" />
-            {/* Main wooden house body */}
-            <rect x="24" y="34" width="92" height="40" fill="#09070c" />
-            {/* Classic steep gable roof */}
-            <polygon points="14,36 70,4 126,36" fill="#08060b" />
-            {/* Side wooden shed / porch extension */}
-            <polygon points="116,44 146,52 146,74 116,74" fill="#0a080d" />
-            {/* Front porch awning & slender wooden posts */}
-            <polygon points="6,52 24,44 24,52" fill="#09070c" />
-            <line x1="10" y1="52" x2="10" y2="74" stroke="#0c090e" strokeWidth="2.2" />
-            <line x1="20" y1="52" x2="20" y2="74" stroke="#0c090e" strokeWidth="2.2" />
-            <line x1="136" y1="53" x2="136" y2="74" stroke="#0c090e" strokeWidth="2.2" />
+              {/* Platform & vane tail extending slightly right */}
+              <line x1="-6.5" y1="10" x2="6.5" y2="10" stroke="#180d08" strokeWidth="2.0" />
+              <line x1="2" y1="0" x2="26" y2="-2" stroke="#160c07" strokeWidth="1.5" />
+              <polygon points="20,-6 32,-8 31,4 20,2" fill="#130a06" />
+              <line x1="20" y1="-6" x2="32" y2="-8" stroke="#f0be7c" strokeOpacity="0.48" strokeWidth="0.9" />
 
-            {/* Subtle warm Gargantua contraluz rim along roof ridge & right eaves */}
-            <polyline
-              points="70,4 126,36"
-              fill="none"
-              stroke="#ffd4a3"
-              strokeOpacity="0.72"
-              strokeWidth="1.6"
-            />
-            <line
-              x1="116"
-              y1="44"
-              x2="146"
-              y2="52"
-              stroke="#f0b072"
-              strokeOpacity="0.52"
-              strokeWidth="1.3"
-            />
-            <line
-              x1="106"
-              y1="10"
-              x2="106"
-              y2="24"
-              stroke="#f2ba82"
-              strokeOpacity="0.45"
-              strokeWidth="1.1"
-            />
-
-            {/* Tiny warm indoor lamp glowing softly through farmhouse windows */}
-            <g className="house-window-glow" filter="url(#softWarmGlow)">
-              <rect x="44" y="47" width="11" height="13" rx="0.8" fill="#ffb86c" opacity="0.82" />
-              <rect x="82" y="47" width="11" height="13" rx="0.8" fill="#ffad5c" opacity="0.68" />
-              <rect x="64" y="21" width="9" height="8" rx="0.6" fill="#ffbe78" opacity="0.52" />
-            </g>
-            {/* Window mullions */}
-            <g stroke="#140c0a" strokeWidth="0.9">
-              <line x1="49.5" y1="47" x2="49.5" y2="60" />
-              <line x1="44" y1="53.5" x2="55" y2="53.5" />
-              <line x1="87.5" y1="47" x2="87.5" y2="60" />
-              <line x1="82" y1="53.5" x2="93" y2="53.5" />
-            </g>
-
-            {/* Distant farm windmill behind the house */}
-            <g transform="translate(-26, -12)" opacity="0.78">
-              <polygon points="10,86 15,24 18,24 23,86" fill="none" stroke="#0d0a10" strokeWidth="1.6" />
-              <line x1="12" y1="60" x2="21" y2="60" stroke="#0d0a10" strokeWidth="1.2" />
-              <line x1="13" y1="42" x2="20" y2="42" stroke="#0d0a10" strokeWidth="1.2" />
-              <g className="windmill-blades" transform="translate(16.5, 24)">
-                <line x1="-13" y1="0" x2="13" y2="0" stroke="#181218" strokeWidth="1.8" />
-                <line x1="0" y1="-13" x2="0" y2="13" stroke="#181218" strokeWidth="1.8" />
-                <line x1="-9" y1="-9" x2="9" y2="9" stroke="#181218" strokeWidth="1.4" />
-                <line x1="-9" y1="9" x2="9" y2="-9" stroke="#181218" strokeWidth="1.4" />
-                <circle r="2.2" fill="#e6b07a" opacity="0.45" />
+              {/* Classic multi-blade rotating farm windmill wheel */}
+              <g className="windmill-wheel">
+                <circle r="22" fill="none" stroke="#180d08" strokeWidth="1.4" />
+                <circle r="11" fill="none" stroke="#1a0e09" strokeWidth="0.9" />
+                <circle r="22.4" fill="none" stroke="#f5c686" strokeOpacity="0.28" strokeWidth="0.8" />
+                {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+                  <g key={deg} transform={`rotate(${deg})`}>
+                    <polygon points="-1.2,-6 1.8,-6 2.9,-21.5 -1.9,-21.5" fill="#150b07" />
+                    <line x1="-1.2" y1="-7" x2="-1.8" y2="-21" stroke="#e8b06c" strokeOpacity="0.28" strokeWidth="0.55" />
+                  </g>
+                ))}
+                <circle r="3.2" fill="#120906" />
+                <circle r="1.4" fill="#f2c484" opacity="0.65" />
               </g>
             </g>
           </g>
-        </g>
 
-        {/* === LAYER 3: MIDGROUND VINTAGE PICKUP TRUCK (Parallax 0.72x) === */}
-        <g className="layer-pickup">
-          <g transform="translate(918, 646) scale(0.92)">
-            {/* Deep grounded cast shadow stretching forward-left across the dusty ground */}
-            <polygon
-              points="18,86 244,86 122,158 -135,146"
-              fill="url(#castShadowGrad)"
-              filter="url(#shadowBlur)"
-            />
-            {/* Tight contact shadow directly beneath the chassis & tires */}
-            <ellipse cx="132" cy="88" rx="116" ry="7.5" fill="#010103" opacity="0.92" />
+          {/* --- 2B. 3/4 PERSPECTIVE FARMHOUSE (Right side, grounded on shoreline y=340) --- */}
+          <g className="layer-house">
+            <g transform="translate(1042, 138)">
+              {/* Grounded contact shadow along foundation */}
+              <ellipse cx="154" cy="202" rx="156" ry="5.2" fill="#050302" opacity="0.94" />
 
-            {/* Pickup truck silhouette (classic Interstellar square-body truck facing slightly left toward horizon) */}
-            <path
-              d="
-                M 16 74
-                L 16 54
-                C 16 49 20 45 27 44
-                L 84 41
-                L 106 16
-                C 110 12 115 10 122 10
-                L 166 10
-                C 171 10 175 13 176 18
-                L 180 42
-                L 246 42
-                C 251 42 254 45 254 50
-                L 254 71
-                L 258 73
-                L 258 79
-                L 240 80
-                C 238 66 226 57 212 57
-                C 198 57 186 66 184 80
-                L 86 80
-                C 84 66 72 57 58 57
-                C 44 57 32 66 30 80
-                L 12 79
-                L 12 74
-                Z
-              "
-              fill="#060509"
-            />
+              {/* Subtle warm ambient window light spill across the porch deck */}
+              <ellipse cx="94" cy="196" rx="74" ry="12" fill="url(#porchSpill)" />
+              <ellipse cx="226" cy="196" rx="54" ry="10" fill="url(#porchSpill)" opacity="0.65" />
 
-            {/* Slightly translucent backlit cab glass showing warm sky glow right through the windows! */}
-            <path
-              d="M 92 41 L 111 18 L 142 18 L 142 41 Z"
-              fill="#c9854c"
-              opacity="0.28"
-            />
-            <path
-              d="M 148 18 L 170 18 L 173 41 L 148 41 Z"
-              fill="#a8683c"
-              opacity="0.20"
-            />
-            {/* Side mirror */}
-            <path d="M 98 37 L 91 34 L 91 41 L 97 41 Z" fill="#07060a" />
+              {/* Main chimney rising from roof ridge */}
+              <g>
+                <rect x="150" y="14" width="18" height="34" fill="#150a05" />
+                <rect x="147" y="12" width="24" height="5.5" fill="#1a0d07" />
+                {/* Golden backlight rim on left side of chimney */}
+                <line x1="150.2" y1="14" x2="150.2" y2="43" stroke="#f5c686" strokeOpacity="0.62" strokeWidth="1.2" />
+                <line x1="147" y1="12.4" x2="171" y2="12.4" stroke="#ffd8a0" strokeOpacity="0.45" strokeWidth="0.9" />
+              </g>
 
-            {/* Wheels & grounded tires */}
-            <circle cx="58" cy="79" r="19" fill="#040407" />
-            <circle cx="58" cy="79" r="10.5" fill="#100d12" />
-            <circle cx="58" cy="79" r="4" fill="#2b201c" />
-            <circle cx="212" cy="79" r="19" fill="#040407" />
-            <circle cx="212" cy="79" r="10.5" fill="#100d12" />
-            <circle cx="212" cy="79" r="4" fill="#2b201c" />
+              {/* Left long clapboard wall under the covered porch */}
+              <polygon points="22,126 172,126 172,201 22,201" fill="url(#houseSideWall)" />
 
-            {/* Crisp golden Gargantua contraluz rim-light tracing hood, roof, windshield & cargo bed */}
-            <path
-              d="M 22 44 L 84 41 L 106 16 C 110 12 115 10 122 10 L 166 10 C 171 10 175 13 176 18 L 180 42 L 248 42"
-              fill="none"
-              stroke="url(#rimLightGold)"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            />
-            {/* Faint warm glint on front fender & side mirror */}
-            <path
-              d="M 17 52 L 23 45"
-              fill="none"
-              stroke="#ffd4a3"
-              strokeOpacity="0.65"
-              strokeWidth="1.4"
-            />
+              {/* Subtle horizontal clapboard siding texture */}
+              <g stroke="#0b0503" strokeWidth="0.8" opacity="0.45">
+                <line x1="22" y1="138" x2="172" y2="138" />
+                <line x1="22" y1="148" x2="172" y2="148" />
+                <line x1="22" y1="158" x2="172" y2="158" />
+                <line x1="22" y1="168" x2="172" y2="168" />
+                <line x1="22" y1="178" x2="172" y2="178" />
+                <line x1="22" y1="188" x2="172" y2="188" />
+              </g>
 
-            {/* Subtle warm red taillight ember pulsing gently on rear corner */}
-            <rect
-              className="pickup-taillight"
-              x="249"
-              y="48"
-              width="5"
-              height="10"
-              rx="1.5"
-              fill="#ff5c38"
-              filter="url(#softWarmGlow)"
-            />
+              {/* Right front 3/4 gable facade */}
+              <polygon points="172,126 232,40 294,126 294,201 172,201" fill="url(#houseFrontWall)" />
+
+              {/* Warm interior glow halos behind ground-floor porch windows */}
+              <g className="house-window-glow" filter="url(#softHalo)" opacity="0.58">
+                <rect x="34" y="140" width="128" height="36" rx="4" fill="#ffad54" opacity="0.42" />
+                <rect x="74" y="142" width="22" height="38" rx="4" fill="#ff6a2c" opacity="0.48" />
+                <rect x="192" y="144" width="32" height="44" rx="5" fill="#d93b14" opacity="0.72" />
+                <rect x="241" y="142" width="20" height="34" rx="4" fill="#ffbe68" opacity="0.55" />
+              </g>
+
+              {/* Ground-floor lit windows under left covered porch (matching reference rhythm) */}
+              <g className="house-window-glow" filter="url(#windowWarmGlow)">
+                {/* Left pair */}
+                <rect x="38" y="144" width="9.5" height="25" rx="0.8" fill="url(#windowCream)" />
+                <rect x="54" y="144" width="9.5" height="25" rx="0.8" fill="url(#windowCream)" opacity="0.92" />
+
+                {/* Center-left warmer doorway/window */}
+                <rect x="75" y="144" width="16.5" height="36" rx="0.8" fill="#ffae5c" opacity="0.88" />
+                <rect x="77.5" y="146.5" width="11.5" height="19" rx="0.6" fill="#fff0cc" opacity="0.95" />
+
+                {/* Right-center porch windows */}
+                <rect x="104" y="144" width="9.5" height="26" rx="0.8" fill="url(#windowCream)" opacity="0.94" />
+                <rect x="122" y="144" width="9.5" height="26" rx="0.8" fill="url(#windowCream)" opacity="0.96" />
+                <rect x="145" y="143" width="11" height="28" rx="0.8" fill="url(#windowCream)" />
+              </g>
+
+              {/* Crisp dark window frames & mullions on left porch */}
+              <g stroke="#140905" strokeWidth="1.05" fill="none">
+                <rect x="38" y="144" width="9.5" height="25" />
+                <line x1="38" y1="156" x2="47.5" y2="156" />
+                <rect x="54" y="144" width="9.5" height="25" />
+                <line x1="54" y1="156" x2="63.5" y2="156" />
+                <rect x="75" y="144" width="16.5" height="36" />
+                <line x1="83.2" y1="144" x2="83.2" y2="180" />
+                <rect x="104" y="144" width="9.5" height="26" />
+                <line x1="104" y1="157" x2="113.5" y2="157" />
+                <rect x="122" y="144" width="9.5" height="26" />
+                <line x1="122" y1="157" x2="131.5" y2="157" />
+                <rect x="145" y="143" width="11" height="28" />
+                <line x1="145" y1="157" x2="156" y2="157" />
+              </g>
+
+              {/* Upper gable attic window (front right triangle) */}
+              <g className="house-window-glow" filter="url(#windowWarmGlow)">
+                <rect x="225" y="79" width="12.5" height="22" rx="0.8" fill="url(#windowCream)" />
+              </g>
+              <g stroke="#120804" strokeWidth="1.1" fill="none">
+                <rect x="225" y="79" width="12.5" height="22" />
+                <line x1="225" y1="90" x2="237.5" y2="90" />
+              </g>
+
+              {/* Right entry porch interior: signature warm reddish-amber doorway + bright cream window */}
+              <g className="house-window-glow" filter="url(#windowWarmGlow)">
+                <rect x="197" y="148" width="22" height="42" rx="1.2" fill="url(#hearthRedGlow)" opacity="0.95" />
+                <rect x="245" y="146" width="13.5" height="29" rx="0.8" fill="url(#windowCream)" />
+              </g>
+              <g stroke="#110704" strokeWidth="1.2" fill="none">
+                <rect x="197" y="148" width="22" height="42" />
+                <rect x="245" y="146" width="13.5" height="29" />
+                <line x1="245" y1="160" x2="258.5" y2="160" />
+              </g>
+
+              {/* Porch dark soffit shadow & deck base */}
+              <rect x="10" y="126" width="162" height="9" fill="#080402" />
+              <rect x="10" y="195" width="164" height="6" fill="#0c0604" />
+
+              {/* Tiny seated dog silhouette on far-left porch corner (matching reference charm) */}
+              <path
+                d="M 21 195 L 22 187 C 22 185 24 184 25.5 184 L 26.5 181.5 L 28.5 183 C 30.5 184.5 31.5 188 31.5 191 L 34 192.5 L 33.5 195 Z"
+                fill="#070403"
+              />
+
+              {/* Left covered porch slender wooden posts & low rail */}
+              <g stroke="#0a0503" strokeLinecap="square">
+                <line x1="14" y1="128" x2="14" y2="200" strokeWidth="3.2" />
+                <line x1="48" y1="128" x2="48" y2="200" strokeWidth="2.8" />
+                <line x1="94" y1="128" x2="94" y2="200" strokeWidth="2.8" />
+                <line x1="138" y1="128" x2="138" y2="200" strokeWidth="2.8" />
+                <line x1="168" y1="128" x2="168" y2="200" strokeWidth="3.4" />
+                {/* Subtle left porch railing */}
+                <line x1="14" y1="185" x2="36" y2="185" strokeWidth="1.6" />
+              </g>
+              {/* Delicate warm rim glints on porch posts facing Gargantua */}
+              <g stroke="#f0b66e" strokeOpacity="0.34" strokeWidth="0.8">
+                <line x1="12.6" y1="130" x2="12.6" y2="195" />
+                <line x1="46.8" y1="142" x2="46.8" y2="194" />
+                <line x1="92.8" y1="142" x2="92.8" y2="194" />
+                <line x1="136.8" y1="142" x2="136.8" y2="194" />
+              </g>
+
+              {/* Right-front lower entry porch awning roof & corner posts */}
+              <polygon points="170,130 282,115 310,132 178,136" fill="#170b06" />
+              <polygon points="174,132 310,132 310,137 174,137" fill="#090402" />
+              <line x1="176" y1="134" x2="176" y2="200" stroke="#090402" strokeWidth="3.0" />
+              <line x1="274" y1="135" x2="274" y2="200" stroke="#090402" strokeWidth="2.8" />
+              <line x1="302" y1="135" x2="302" y2="200" stroke="#080402" strokeWidth="3.2" />
+              {/* Warm edge catch on entry awning */}
+              <line x1="172" y1="130" x2="282" y2="115.5" stroke="#c88246" strokeOpacity="0.32" strokeWidth="1.0" />
+
+              {/* === MAIN STEEP PITCHED ROOF (drawn cleanly over upper walls) === */}
+              {/* Left primary roof slope facing Gargantua */}
+              <polygon points="72,44 232,37 169,129 1,129" fill="url(#houseRoofLeft)" />
+
+              {/* Subtle roof shingle/slate texture lines on left slope */}
+              <g stroke="#0e0603" strokeWidth="0.9" opacity="0.36">
+                <line x1="59" y1="60" x2="219" y2="54" />
+                <line x1="46" y1="76" x2="207" y2="71" />
+                <line x1="33" y1="92" x2="195" y2="88" />
+                <line x1="20" y1="108" x2="183" y2="105" />
+                <line x1="9" y1="121" x2="173" y2="120" />
+              </g>
+
+              {/* Right gable roof overhang bargeboard */}
+              <polygon points="232,37 238,37 308,129 294,129 232,46" fill="url(#houseRoofRight)" />
+              {/* Left gable eave shadow fascia */}
+              <polygon points="1,129 169,129 169,134 3,134" fill="#090402" />
+
+              {/* Warm Gargantua backlight rim hugging the roof ridge & left slope edge */}
+              <polyline
+                points="1,129 72,44 232,37"
+                fill="none"
+                stroke="url(#rimGold)"
+                strokeWidth="1.65"
+                strokeLinejoin="round"
+              />
+              <line
+                x1="232"
+                y1="37"
+                x2="306"
+                y2="128"
+                stroke="#b8723a"
+                strokeOpacity="0.34"
+                strokeWidth="1.1"
+              />
+
+              {/* === TWO ROOF DORMERS (BUHARDILLAS) ON LEFT ROOF SLOPE === */}
+              {/* Dormer 1 (left) */}
+              <g transform="translate(64, 58)">
+                {/* Dormer dark side & front body */}
+                <polygon points="0,16 14,5 28,16 28,36 0,36" fill="#180c06" />
+                <polygon points="28,16 40,26 40,36 28,36" fill="#0f0704" />
+                {/* Dormer pitched little roof */}
+                <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
+                <polygon points="14,2 33,17 44,26 26,12" fill="#120804" />
+                {/* Warm backlit dormer roof rim */}
+                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f5c484" strokeOpacity="0.68" strokeWidth="1.15" />
+                {/* Bright glowing dormer window */}
+                <g className="house-window-glow" filter="url(#windowWarmGlow)">
+                  <rect x="9" y="16" width="10" height="14.5" rx="0.7" fill="url(#windowCream)" />
+                </g>
+                <rect x="9" y="16" width="10" height="14.5" fill="none" stroke="#140905" strokeWidth="0.9" />
+              </g>
+
+              {/* Dormer 2 (right) */}
+              <g transform="translate(115, 56)">
+                <polygon points="0,16 14,5 28,16 28,36 0,36" fill="#180c06" />
+                <polygon points="28,16 40,26 40,36 28,36" fill="#0f0704" />
+                <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
+                <polygon points="14,2 33,17 44,26 26,12" fill="#120804" />
+                <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f0be7c" strokeOpacity="0.62" strokeWidth="1.15" />
+                <g className="house-window-glow" filter="url(#windowWarmGlow)">
+                  <rect x="9" y="16" width="10" height="14.5" rx="0.7" fill="url(#windowCream)" />
+                </g>
+                <rect x="9" y="16" width="10" height="14.5" fill="none" stroke="#140905" strokeWidth="0.9" />
+              </g>
+            </g>
           </g>
-        </g>
 
-        {/* === LAYER 4: CENTERED PERSON LOOKING AT GARGANTUA (Foreground Center, Parallax 1.0x) === */}
-        <g className="layer-person">
-          <g transform="translate(800, 668)">
-            {/* Long soft grounded cast shadow stretching forward-left from the boots */}
-            <polygon
-              points="-16,170 20,170 -92,292 -184,276"
-              fill="url(#castShadowGrad)"
-              filter="url(#shadowBlur)"
-            />
-            {/* Tight contact shadow directly beneath both boots */}
-            <ellipse cx="-10" cy="171" rx="14" ry="3.6" fill="#010103" opacity="0.94" />
-            <ellipse cx="13" cy="171" rx="15" ry="3.8" fill="#010103" opacity="0.94" />
+          {/* --- 2C. CENTERED CLASSIC PICKUP TRUCK (Facing left on glowing shoreline y=340) --- */}
+          <g className="layer-pickup">
+            <g transform="translate(684, 286)">
+              {/* Tight contact shadows directly beneath front & rear tires (leaving sunlit ground clearance under chassis!) */}
+              <ellipse cx="30" cy="54" rx="14" ry="2.6" fill="#040202" opacity="0.92" />
+              <ellipse cx="123" cy="54" rx="14" ry="2.6" fill="#040202" opacity="0.92" />
+              <ellipse cx="76" cy="54.2" rx="68" ry="2.2" fill="#080402" opacity="0.48" />
 
-            {/* Anatomically proportioned rear-view silhouette looking out toward Gargantua (hands in jacket pockets) */}
-            <g className="person-breathe">
-              {/* Boots & grounded natural contrapposto stance */}
+              {/* Classic square-body pickup silhouette facing left */}
               <path
                 d="
-                  M -19 162 L -20 168 C -20 170 -18 171 -14 171 L -6 171 C -4 171 -3 169 -4 167 L -7 162 Z
-                  M 7 162 L 6 168 C 6 170 8 171 12 171 L 21 171 C 23 171 23 169 21 167 L 17 162 Z
-                "
-                fill="#030306"
-              />
-
-              {/* Legs / trousers with natural thigh-to-calf taper and slight knee crease */}
-              <path
-                d="
-                  M -19.5 104
-                  L -20.5 129
-                  C -20.8 140 -19.5 151 -18.5 163
-                  L -7.2 163
-                  C -5.8 151 -4.6 138 -3.2 124
-                  L -1.2 114
-                  C -0.4 111 0.6 111 1.4 114
-                  L 3.2 124
-                  C 4.6 138 6.2 151 7.6 163
-                  L 18.0 163
-                  C 19.2 151 20.5 140 20.2 129
-                  L 19.5 104
+                  M 4 38
+                  L 4 32
+                  L 7 30
+                  L 7 24
+                  C 7 21 10 19.5 16 19.2
+                  L 53 18.2
+                  L 67 4.2
+                  C 69.2 2.2 72.2 1.8 76.5 1.8
+                  L 96.5 1.8
+                  C 99.5 1.8 101.4 3.4 101.8 6.4
+                  L 102.5 19.2
+                  L 148 19.4
+                  C 150.8 19.5 152.2 21 152.2 23.8
+                  L 152.2 34.8
+                  L 155 35.8
+                  L 155 39.5
+                  L 141 39.8
+                  C 139.2 29.8 132 25.5 123 25.5
+                  C 114 25.5 106.8 29.8 105 39.8
+                  L 48 39.8
+                  C 46.2 29.8 39 25.5 30 25.5
+                  C 21 25.5 13.8 29.8 12 39.8
+                  L 4 39.2
                   Z
                 "
-                fill="#040407"
+                fill="#0b0604"
               />
 
-              {/* Realistic jacket torso: natural sloped trapezius, slight elbow bend with hands tucked in pockets */}
-              <path
-                className="person-coat"
-                d="
-                  M -6.2 29.5
-                  C -10.5 31.5 -16.5 33.2 -21.5 35.8
-                  C -25.2 37.8 -27.2 41.2 -27.8 46.5
-                  C -28.6 54.0 -29.8 64.5 -30.5 72.5
-                  C -31.0 78.2 -28.8 84.5 -24.5 91.5
-                  L -21.2 96.2
-                  C -21.6 100.5 -21.8 103.5 -21.2 106.5
-                  C -10.0 109.2 9.5 109.2 21.0 106.4
-                  C 21.8 103.2 21.6 99.8 21.2 95.8
-                  L 24.8 91.0
-                  C 29.2 84.2 31.2 78.0 30.8 72.2
-                  C 30.0 64.2 28.8 53.8 27.9 46.2
-                  C 27.2 41.0 25.0 37.6 21.2 35.6
-                  C 16.2 33.0 10.5 31.5 6.2 29.5
-                  Z
-                "
-                fill="#050408"
-              />
+              {/* Subtle dark under-chassis differential/frame hint */}
+              <rect x="46" y="39" width="60" height="2.2" fill="#0c0705" />
 
-              {/* Subtle sleeve-to-torso negative-space crease hints for real jacket depth */}
+              {/* Front & rear tires grounded cleanly at y=54 with subtle backlit metallic rims */}
+              <g>
+                {/* Front wheel */}
+                <circle cx="30" cy="41.5" r="12.5" fill="#070403" />
+                <circle cx="30" cy="41.5" r="7.2" fill="#130a06" stroke="#f0be7a" strokeOpacity="0.46" strokeWidth="1.2" />
+                <circle cx="30" cy="41.5" r="2.3" fill="#d99d5e" opacity="0.42" />
+                {/* Rear wheel */}
+                <circle cx="123" cy="41.5" r="12.5" fill="#070403" />
+                <circle cx="123" cy="41.5" r="7.2" fill="#130a06" stroke="#f0be7a" strokeOpacity="0.46" strokeWidth="1.2" />
+                <circle cx="123" cy="41.5" r="2.3" fill="#d99d5e" opacity="0.42" />
+              </g>
+
+              {/* Delicate golden Gargantua contraluz rim tracing hood, windshield, cab roof & bed */}
               <path
-                d="M -21.2 54 C -22.2 65 -21.4 76 -18.8 85 M 21.2 54 C 22.0 65 21.2 76 18.6 85"
+                d="M 10 19.6 L 53 18.2 L 67 4.2 C 69.2 2.2 72.2 1.8 76.5 1.8 L 96.5 1.8 C 99.5 1.8 101.4 3.4 101.8 6.4 L 102.5 19.2 L 149 19.4"
                 fill="none"
-                stroke="#0f0c14"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-              />
-
-              {/* Subtle raised jacket collar */}
-              <path
-                d="M -7.6 27.2 C -3.8 25.4 3.8 25.4 7.6 27.2 L 7.2 31.8 C 2.5 33.2 -2.5 33.2 -7.2 31.8 Z"
-                fill="#06050a"
-              />
-
-              {/* Natural human neck */}
-              <path
-                d="M -4.8 19.5 L -5.2 28.5 L 5.2 28.5 L 4.8 19.5 Z"
-                fill="#050408"
-              />
-
-              {/* Realistic head, subtle ear silhouettes & textured short hair */}
-              <path
-                d="
-                  M -9.2 11.2
-                  C -10.5 11.4 -10.8 13.8 -9.5 15.2
-                  C -8.8 18.2 -6.2 21.6 -3.8 22.4
-                  L 3.8 22.4
-                  C 6.2 21.6 8.8 18.2 9.5 15.2
-                  C 10.8 13.8 10.5 11.4 9.2 11.2
-                  C 9.6 6.2 6.8 2.2 0.2 2.0
-                  C -6.6 1.9 -9.6 6.0 -9.2 11.2
-                  Z
-                "
-                fill="#050408"
-              />
-              {/* Soft wind-swept hair contour on top */}
-              <path
-                d="M -8.6 8.4 C -9.2 3.8 -5.4 0.8 0.4 0.8 C 5.8 0.8 9.2 3.6 8.8 8.0 C 6.2 6.4 -5.8 6.4 -8.6 8.4 Z"
-                fill="#06050a"
-              />
-
-              {/* Fine Gargantua contraluz golden rim-light wrapping hair, ears, collar, shoulders & outer sleeves */}
-              <path
-                d="M -8.2 6.8 C -6.4 1.6 5.8 1.2 8.2 6.6"
-                fill="none"
-                stroke="#ffe6c8"
-                strokeOpacity="0.90"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M -10.1 12.2 C -10.4 13.4 -9.8 14.6 -9.0 15.2 M 10.1 12.2 C 10.4 13.4 9.8 14.6 9.0 15.2"
-                fill="none"
-                stroke="#f0bc84"
+                stroke="#ffe0b2"
                 strokeOpacity="0.62"
-                strokeWidth="0.95"
+                strokeWidth="1.25"
                 strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Crisp wheel-well backlit catchlights */}
+              <path
+                d="M 14.5 34.5 C 17 28 23 25.6 30 25.6 C 37 25.6 43 28 45.5 34.5"
+                fill="none"
+                stroke="#f5c686"
+                strokeOpacity="0.48"
+                strokeWidth="1.0"
               />
               <path
-                d="M -27.2 44.5 C -26.5 39.2 -23.8 36.4 -19.5 34.4 C -14.2 32.0 -9.6 30.6 -6.8 28.0"
+                d="M 107.5 34.5 C 110 28 116 25.6 123 25.6 C 130 25.6 136 28 138.5 34.5"
                 fill="none"
-                stroke="url(#rimLightGold)"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 27.2 44.5 C 26.5 39.2 23.8 36.4 19.5 34.4 C 14.2 32.0 9.6 30.6 6.8 28.0"
-                fill="none"
-                stroke="url(#rimLightGold)"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-              <path
-                d="M -28.2 48.0 L -30.5 72.5 C -30.8 77.5 -28.6 83.2 -24.5 90.2 M 28.2 48.0 L 30.6 72.2 C 31.0 77.5 28.8 83.0 24.8 90.0"
-                fill="none"
-                stroke="#e8a464"
-                strokeOpacity="0.32"
-                strokeWidth="1.05"
-                strokeLinecap="round"
+                stroke="#f5c686"
+                strokeOpacity="0.48"
+                strokeWidth="1.0"
               />
             </g>
           </g>
-        </g>
+        </svg>
+      </div>
 
-        {/* === LAYER 5: IMMEDIATE FOREGROUND SWAYING PRAIRIE GRASS (Parallax 1.35x) === */}
-        <g className="layer-grass" fill="none" stroke="#030306" strokeLinecap="round">
-          <g className="grass-sway-a">
-            <path d="M 30 905 Q 42 848 64 812" strokeWidth="3.2" />
-            <path d="M 55 905 Q 62 856 80 826" strokeWidth="2.4" />
-            <path d="M 110 905 Q 116 842 138 802" strokeWidth="3.0" />
-            <path d="M 145 905 Q 158 860 176 832" strokeWidth="2.2" />
-            <path d="M 220 905 Q 232 852 252 820" strokeWidth="2.6" />
-            <path d="M 340 905 Q 350 864 366 842" strokeWidth="2.0" />
-            <path d="M 1220 905 Q 1232 862 1252 835" strokeWidth="2.2" />
-            <path d="M 1340 905 Q 1352 848 1378 810" strokeWidth="2.8" />
-            <path d="M 1430 905 Q 1445 845 1472 802" strokeWidth="3.2" />
-            <path d="M 1510 905 Q 1522 854 1546 818" strokeWidth="2.6" />
-          </g>
-          <g className="grass-sway-b">
-            <path d="M 80 905 Q 92 858 112 824" strokeWidth="2.2" />
-            <path d="M 185 905 Q 194 862 210 834" strokeWidth="2.0" />
-            <path d="M 280 905 Q 292 868 308 846" strokeWidth="1.9" />
-            <path d="M 480 905 Q 488 874 502 856" strokeWidth="1.7" />
-            <path d="M 1110 905 Q 1120 872 1136 852" strokeWidth="1.8" />
-            <path d="M 1285 905 Q 1298 858 1320 826" strokeWidth="2.3" />
-            <path d="M 1390 905 Q 1406 854 1430 816" strokeWidth="2.5" />
-            <path d="M 1475 905 Q 1488 858 1512 824" strokeWidth="2.4" />
-            <path d="M 1560 905 Q 1570 850 1592 812" strokeWidth="3.0" />
-          </g>
-          {/* Thin backlit golden highlight on a few tall grass tips */}
-          <g className="grass-sway-a" stroke="#d99a5e" strokeOpacity="0.22" strokeWidth="1.1">
-            <path d="M 128 820 Q 134 810 138 802" />
-            <path d="M 244 834 Q 248 826 252 820" />
-            <path d="M 1368 824 Q 1373 816 1378 810" />
-            <path d="M 1460 818 Q 1466 809 1472 802" />
-          </g>
-        </g>
-      </svg>
+      {/* === LAYER 3: ANIMATED MULTI-LAYER PRAIRIE GRASS FIELD (In front of shoreline) === */}
+      <HorizonGrassCanvas pointerRef={pointerRef} quality={quality} />
 
-      {/* Subtle cinema letterbox-free vignette & horizon atmosphere */}
+      {/* === LAYER 4: CINEMA VIGNETTE & MINIMAL TELEMETRY HUD === */}
       <div className="cinema-vignette" />
+
+      <div className="horizon-hud">
+        {/* Bottom-left subtle orbital/horizon telemetry */}
+        <div className="hud-telemetry">
+          <div className="hud-row">
+            <span className="hud-label">ALT</span>
+            <span className="hud-val">2.09 M</span>
+            <span className="hud-gap" />
+            <span className="hud-label">HORIZON</span>
+            <span className="hud-val">17.8 Rₛ</span>
+          </div>
+          <div className="hud-row">
+            <span className="hud-label">T</span>
+            <span className="hud-val">{hudStats.elapsed}</span>
+            <span className="hud-gap" />
+            <span className="hud-val">{hudStats.fps} FPS</span>
+            <span className="hud-sep">·</span>
+            <span className="hud-val">100%</span>
+          </div>
+        </div>
+
+        {/* Bottom-center refined serif caption */}
+        <div className="hud-center-title">
+          <span className="hud-dots" />
+          <span className="hud-title-active">Aurum</span>
+          <span className="hud-rule" />
+          <span className="hud-title-muted">Horizonte</span>
+        </div>
+
+        {/* Subtle faint right-edge horizon elevation scale (desktop) */}
+        <div className="hud-right-scale">
+          <div className="hud-tick-row">
+            <span>70</span>
+            <i />
+          </div>
+          <div className="hud-tick-minor" />
+          <div className="hud-tick-minor" />
+          <div className="hud-tick-row">
+            <span>105</span>
+            <i />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

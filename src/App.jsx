@@ -56,7 +56,7 @@ export default function App() {
   return (
     <main ref={shellRef} className="horizon-shell">
       <HorizonScene pointerRef={pointerRef} />
-      <HorizonForeground isPortrait={quality.isPortrait} />
+      <HorizonForeground pointerRef={pointerRef} quality={quality} />
     </main>
   );
 }
