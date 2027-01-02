@@ -103,20 +103,15 @@ export default function HorizonMidgroundCanvas({ pointerRef, quality }) {
 
       // --- 1. SUBTLE AERIAL PERSPECTIVE GOLDEN HAZE BETWEEN BACKGROUND & MIDGROUND ---
       const truckCenterX = toScreenX(762, -16);
-      const atmoR = Math.max(width * 0.36, 260);
-      const atmoGlow = ctx.createRadialGradient(
-        truckCenterX - width * 0.05,
-        shoreY - (shoreY - horizonY) * 0.35,
-        12,
-        truckCenterX - width * 0.05,
-        shoreY - (shoreY - horizonY) * 0.25,
-        atmoR
-      );
-      atmoGlow.addColorStop(0, 'rgba(255, 198, 108, 0.14)');
-      atmoGlow.addColorStop(0.45, 'rgba(222, 128, 44, 0.06)');
+      const atmoCX = truckCenterX - width * 0.05;
+      const atmoCY = shoreY - (shoreY - horizonY) * 0.25;
+      const atmoR = Math.max(width * 0.34, 240);
+      const atmoGlow = ctx.createRadialGradient(atmoCX, atmoCY, 12, atmoCX, atmoCY, atmoR);
+      atmoGlow.addColorStop(0, 'rgba(255, 198, 108, 0.12)');
+      atmoGlow.addColorStop(0.45, 'rgba(222, 128, 44, 0.045)');
       atmoGlow.addColorStop(1, 'rgba(180, 86, 20, 0)');
       ctx.fillStyle = atmoGlow;
-      ctx.fillRect(0, horizonY - 80, width, shoreY - horizonY + 95);
+      ctx.fillRect(atmoCX - atmoR, atmoCY - atmoR, atmoR * 2, atmoR * 2);
 
       // --- 2. FARM WINDMILL (Further depth plane, parallax -9) ---
       if (windmillSprite) {
