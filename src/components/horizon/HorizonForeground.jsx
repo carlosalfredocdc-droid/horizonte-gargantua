@@ -132,6 +132,20 @@ export default function HorizonForeground({ pointerRef, quality }) {
             <filter id="softHalo" x="-80%" y="-80%" width="260%" height="260%">
               <feGaussianBlur stdDeviation="6.5" />
             </filter>
+
+            {/* Deep recessed porch & eave ambient occlusion */}
+            <linearGradient id="porchDepthAO" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#030101" stopOpacity="0.92" />
+              <stop offset="38%" stopColor="#050201" stopOpacity="0.46" />
+              <stop offset="100%" stopColor="#050201" stopOpacity="0" />
+            </linearGradient>
+
+            {/* Soft grounded contact AO gradient */}
+            <radialGradient id="contactAO" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#020101" stopOpacity="0.95" />
+              <stop offset="68%" stopColor="#040201" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#040201" stopOpacity="0" />
+            </radialGradient>
           </defs>
 
           {/* --- 2A. DISTANT FARM WINDMILL (kept behind the homestead left-rear) --- */}
@@ -296,9 +310,13 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 <line x1="245" y1="160" x2="258.5" y2="160" />
               </g>
 
-              {/* Porch dark soffit shadow & deck base */}
-              <rect x="10" y="126" width="162" height="9" fill="#080402" />
-              <rect x="10" y="195" width="164" height="6" fill="#0c0604" />
+              {/* Porch dark soffit shadow, recessed ceiling AO & deck base */}
+              <rect x="10" y="126" width="162" height="9" fill="#060302" />
+              <rect x="22" y="133" width="150" height="24" fill="url(#porchDepthAO)" />
+              {/* Cast shadow under right gable roof overhang & entry porch */}
+              <polygon points="172,126 232,40 294,126 286,126 232,52 178,126" fill="#040201" opacity="0.68" />
+              <rect x="174" y="136" width="122" height="22" fill="url(#porchDepthAO)" />
+              <rect x="10" y="195" width="164" height="6" fill="#090403" />
 
               {/* Tiny seated dog silhouette on far-left porch corner (matching reference charm) */}
               <path
@@ -306,7 +324,14 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 fill="#070403"
               />
 
-              {/* Left covered porch slender wooden posts & low rail */}
+              {/* Left covered porch slender wooden posts & low rail (with subtle shadow offset behind each post) */}
+              <g stroke="#040201" strokeOpacity="0.58" strokeLinecap="square">
+                <line x1="17" y1="130" x2="17" y2="200" strokeWidth="2.8" />
+                <line x1="51" y1="130" x2="51" y2="200" strokeWidth="2.6" />
+                <line x1="97" y1="130" x2="97" y2="200" strokeWidth="2.6" />
+                <line x1="141" y1="130" x2="141" y2="200" strokeWidth="2.6" />
+                <line x1="171" y1="130" x2="171" y2="200" strokeWidth="3.0" />
+              </g>
               <g stroke="#0a0503" strokeLinecap="square">
                 <line x1="14" y1="128" x2="14" y2="200" strokeWidth="3.2" />
                 <line x1="48" y1="128" x2="48" y2="200" strokeWidth="2.8" />
@@ -346,6 +371,11 @@ export default function HorizonForeground({ pointerRef, quality }) {
                 <line x1="9" y1="121" x2="173" y2="120" />
               </g>
 
+              {/* Cast shadows thrown by the chimney and both dormers down-right onto the roof slope */}
+              <polygon points="168,39 182,45 174,56 156,44" fill="#060302" opacity="0.58" />
+              <polygon points="92,76 116,96 104,104 66,94" fill="#060302" opacity="0.62" />
+              <polygon points="143,74 168,94 156,102 117,92" fill="#060302" opacity="0.64" />
+
               {/* Right gable roof overhang bargeboard */}
               <polygon points="232,37 238,37 308,129 294,129 232,46" fill="url(#houseRoofRight)" />
               {/* Left gable eave shadow fascia */}
@@ -374,10 +404,10 @@ export default function HorizonForeground({ pointerRef, quality }) {
               <g transform="translate(64, 58)">
                 {/* Dormer dark side & front body */}
                 <polygon points="0,16 14,5 28,16 28,36 0,36" fill="#180c06" />
-                <polygon points="28,16 40,26 40,36 28,36" fill="#0f0704" />
+                <polygon points="28,16 40,26 40,36 28,36" fill="#0c0503" />
                 {/* Dormer pitched little roof */}
                 <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
-                <polygon points="14,2 33,17 44,26 26,12" fill="#120804" />
+                <polygon points="14,2 33,17 44,26 26,12" fill="#0f0603" />
                 {/* Warm backlit dormer roof rim */}
                 <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f5c484" strokeOpacity="0.68" strokeWidth="1.15" />
                 {/* Bright glowing dormer window */}
@@ -390,9 +420,9 @@ export default function HorizonForeground({ pointerRef, quality }) {
               {/* Dormer 2 (right) */}
               <g transform="translate(115, 56)">
                 <polygon points="0,16 14,5 28,16 28,36 0,36" fill="#180c06" />
-                <polygon points="28,16 40,26 40,36 28,36" fill="#0f0704" />
+                <polygon points="28,16 40,26 40,36 28,36" fill="#0c0503" />
                 <polygon points="-5,17 14,2 33,17 29,19 14,7 -1,19" fill="#1c0e07" />
-                <polygon points="14,2 33,17 44,26 26,12" fill="#120804" />
+                <polygon points="14,2 33,17 44,26 26,12" fill="#0f0603" />
                 <polyline points="-4,17 14,2 31,15" fill="none" stroke="#f0be7c" strokeOpacity="0.62" strokeWidth="1.15" />
                 <g className="house-window-glow" filter="url(#windowWarmGlow)">
                   <rect x="9" y="16" width="10" height="14.5" rx="0.7" fill="url(#windowCream)" />
@@ -405,10 +435,10 @@ export default function HorizonForeground({ pointerRef, quality }) {
           {/* --- 2C. CENTERED CLASSIC PICKUP TRUCK (Facing left on glowing shoreline y=340) --- */}
           <g className="layer-pickup">
             <g transform="translate(684, 286)">
-              {/* Tight contact shadows directly beneath front & rear tires (leaving sunlit ground clearance under chassis!) */}
-              <ellipse cx="30" cy="54" rx="14" ry="2.6" fill="#040202" opacity="0.92" />
-              <ellipse cx="123" cy="54" rx="14" ry="2.6" fill="#040202" opacity="0.92" />
-              <ellipse cx="76" cy="54.2" rx="68" ry="2.2" fill="#080402" opacity="0.48" />
+              {/* Grounded contact AO shadows beneath tires + soft under-chassis shadow (preserving bright clearance!) */}
+              <ellipse cx="30" cy="54" rx="18" ry="3.4" fill="url(#contactAO)" />
+              <ellipse cx="123" cy="54" rx="18" ry="3.4" fill="url(#contactAO)" />
+              <ellipse cx="78" cy="54.5" rx="78" ry="3.2" fill="url(#contactAO)" opacity="0.78" />
 
               {/* Classic square-body pickup silhouette facing left */}
               <path

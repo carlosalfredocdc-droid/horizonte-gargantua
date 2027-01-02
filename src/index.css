@@ -53,12 +53,12 @@ body,
   z-index: 1;
 }
 
-/* Layer 2: Midground structures locked vertically to shoreY (bottom: 20.5% + exact py sync) */
+/* Layer 2: Midground structures locked vertically to shoreY (bottom: 19.5% + exact py sync) */
 .horizon-midground-wrap {
   position: absolute;
   left: -4%;
   width: 108%;
-  bottom: 20.5%;
+  bottom: 19.5%;
   height: 38%;
   z-index: 2;
   transform: translate3d(0, calc(var(--py) * -4px), 0);
