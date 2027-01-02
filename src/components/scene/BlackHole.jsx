@@ -8,7 +8,7 @@ import {
 } from '../../shaders/blackHoleGeodesic';
 
 /**
- * Giant real-time 3D Relativistic Kerr Geodesic Gargantua rising over the Earth horizon.
+ * Giant real-time 3D Schwarzschild Geodesic Gargantua 2.0 rising over the Earth horizon.
  */
 export default function BlackHole({ quality }) {
   const meshRef = useRef(null);
@@ -19,7 +19,6 @@ export default function BlackHole({ quality }) {
     () => ({
       uTime: { value: 0 },
       uScale: { value: BLACK_HOLE_CONFIG.scale },
-      uKerrSpin: { value: BLACK_HOLE_CONFIG.kerrSpin },
       uDiskInner: { value: BLACK_HOLE_CONFIG.diskInnerRs },
       uDiskOuter: { value: BLACK_HOLE_CONFIG.diskOuterRs },
       uDiskHeight: { value: BLACK_HOLE_CONFIG.diskHeightRs },
@@ -34,11 +33,8 @@ export default function BlackHole({ quality }) {
       uColorBronze: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleBronze) },
       uColorViolet: { value: new THREE.Color(UNIVERSE_COLORS.blackHoleVioletEdge) },
       uSpaceVoid: { value: new THREE.Color(UNIVERSE_COLORS.spaceVoid) },
-      uSpaceDeepBlue: { value: new THREE.Color(UNIVERSE_COLORS.spaceDeepBlue) },
       uSpaceGalactic: { value: new THREE.Color(UNIVERSE_COLORS.spaceGalacticBand) },
       uSpaceViolet: { value: new THREE.Color(UNIVERSE_COLORS.spaceVioletTint) },
-      uHorizonWarm: { value: new THREE.Color(UNIVERSE_COLORS.horizonGlowWarm) },
-      uHorizonGold: { value: new THREE.Color(UNIVERSE_COLORS.horizonGlowGold) },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -65,7 +61,7 @@ export default function BlackHole({ quality }) {
     mat.uniforms.uInvModelMatrix.value.copy(invMatrix);
   });
 
-  const boundingRadius = BLACK_HOLE_CONFIG.diskOuterRs * BLACK_HOLE_CONFIG.scale * 1.28;
+  const boundingRadius = BLACK_HOLE_CONFIG.diskOuterRs * BLACK_HOLE_CONFIG.scale * 1.22;
 
   return (
     <mesh
